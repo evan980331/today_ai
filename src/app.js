@@ -17,6 +17,10 @@ const checkpointsRouter = require('./routes/checkpoints');
 const tasksRouter = require('./routes/tasks');
 const plansRouter = require('./routes/plans');
 const memoriesRouter = require('./routes/memories');
+const memoryRetrievalRouter = require('./routes/memoryRetrieval');
+const memoryConsolidationRouter = require('./routes/memoryConsolidation');
+const preferencesRouter = require('./routes/preferences');
+const habitsRouter = require('./routes/habits');
 const { authMiddleware, loginHandler, logoutHandler, meHandler } = require('./middleware/auth');
 const { loginLimiter } = require('./middleware/rateLimit');
 
@@ -84,6 +88,10 @@ app.use('/api', checkpointsRouter);
 app.use('/api', tasksRouter);
 app.use('/api', plansRouter);
 app.use('/api', memoriesRouter);
+app.use('/api', memoryRetrievalRouter);
+app.use('/api', memoryConsolidationRouter);
+app.use('/api', preferencesRouter);
+app.use('/api', habitsRouter);
 
 // Consistent error handler
 // eslint-disable-next-line no-unused-vars
