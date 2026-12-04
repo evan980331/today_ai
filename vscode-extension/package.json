@@ -1,0 +1,90 @@
+{
+  "name": "project-comet-stella",
+  "displayName": "Project Comet - Stella",
+  "description": "Stella Chat, tasks, workers, knowledge base, reviews and repository binding for Project Comet, inside VS Code.",
+  "version": "0.7.1",
+  "publisher": "project-comet",
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./src/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      { "command": "comet.open", "title": "Comet: Open Stella" },
+      { "command": "comet.connect", "title": "Comet: Connect to Core / Login" },
+      { "command": "comet.setCoreUrl", "title": "Comet: Set Core URL" },
+      { "command": "comet.logout", "title": "Comet: Logout" },
+      { "command": "comet.refresh", "title": "Comet: Refresh", "icon": "$(refresh)" },
+      { "command": "comet.voice.dictate", "title": "Comet: Voice Dictation" }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "comet",
+          "title": "Project Comet",
+          "icon": "media/comet.svg"
+        }
+      ]
+    },
+    "views": {
+      "comet": [
+        {
+          "id": "comet.sidebar",
+          "name": "Stella",
+          "type": "webview"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Project Comet",
+      "properties": {
+        "comet.coreUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:3000",
+          "description": "Project Comet Core base URL."
+        },
+        "comet.taskLimit": {
+          "type": "number",
+          "default": 20,
+          "description": "How many recent Tasks to show."
+        },
+        "comet.refreshIntervalSeconds": {
+          "type": "number",
+          "default": 15,
+          "description": "Auto-refresh interval while connected (0 disables)."
+        },
+        "comet.autoBindRepository": {
+          "type": "boolean",
+          "default": true,
+          "description": "Bind the repository opened in VS Code to an isolated Project Comet Workspace."
+        },
+        "comet.fontSize": {
+          "type": "string",
+          "enum": ["normal", "large"],
+          "default": "normal",
+          "description": "Sidebar typography: normal or large. Affects messages, task titles, status labels and buttons."
+        }
+      }
+    },
+    "keybindings": [
+      { "command": "comet.voice.dictate", "key": "ctrl+alt+v", "mac": "cmd+alt+v", "when": "!terminalFocus" }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "comet.refresh", "when": "view == comet.sidebar", "group": "navigation" }
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "package": "node ../scripts/build-vsix.js"
+  },
+  "dependencies": {}
+}

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stella Webview Harness</title>
+<link rel="stylesheet" href="/media/sidebar.css">
+<style>body { width: 380px; height: 760px; margin: 0; }</style>
+</head>
+<body>
+<div id="app" class="app"></div>
+<script>
+    window.__sent = [];
+    const TASK = 'task_aaaaaaaaaaaaaaaaaaaaaaaa';
+    const PROP = 'prop_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+    const state = {
+        connection: { connected: true, connecting: false, username: 'harness-owner', coreUrl: 'http://127.0.0.1:3000', error: null, notice: null },
+        workspace: { workspaceId: 'ws_cccccccccccccccc', name: 'project-comet', rootPath: 'D:/project comet', branch: 'main', clean: true, changed: 0 },
+        workspaces: [
+            { workspaceId: 'ws_cccccccccccccccc', name: 'project-comet', status: 'active' },
+            { workspaceId: 'ws_dddddddddddddddd', name: 'other-project', status: 'active' }
+        ],
+        ui: { fontSize: 'normal' },
+        chat: {
+            conversations: [{ conversationId: 'stella_eeeeeeeeeeeeeeee', title: '修正登入錯誤', updatedAt: '2026-12-01T00:00:00Z' }],
+            conversationId: 'stella_eeeeeeeeeeeeeeee',
+            draft: false,
+            workerMode: 'auto',
+            workerId: null,
+            workers: [
+                { workerId: 'worker_111111111111111111111111', name: 'alpha coder', status: 'enabled', runtime: 'fake_runtime', version: 1, taskTypes: ['*'], capabilities: ['general', 'coding'] },
+                { workerId: 'worker_222222222222222222222222', name: 'beta generalist', status: 'enabled', runtime: 'fake_runtime', version: 1, taskTypes: ['general'], capabilities: ['general'] }
+            ],
+            messages: [
+                { messageId: 'm1', role: 'user', content: '建立任務：修正登入錯誤', actions: [] },
+                { messageId: 'm2', role: 'assistant', content: '已建立任務「修正登入錯誤」。要現在派遣嗎？', actions: [
+                    { type: 'dispatch_task', taskId: TASK, label: '派遣任務' },
+                    { type: 'open_task', taskId: TASK, label: '查看任務' }
+                ] }
+            ],
+            pending: false
+        },
+        tasks: {
+            items: [
+                {
+                    taskId: TASK, title: '修正登入錯誤', status: 'running', stage: 'running', stageLabel: '執行中',
+                    stageHint: 'Worker 正在執行', priority: 'normal', workerName: 'beta generalist', model: 'general',
+                    selection: { mode: 'manual', workerId: 'worker_222222222222222222222222', workerName: 'beta generalist' },
+                    selectionLabel: '指定 Worker：beta generalist',
+                    dispatch: { status: 'running', label: '已開始' },
+                    queue: { status: 'leased', attempts: 1, maxAttempts: 3 },
+                    run: { runId: 'run_1', status: 'running', attempt: 1 },
+                    checkpoint: { status: 'running', version: 1 },
+                    updatedAt: '2026-12-01T00:00:00Z'
+                },
+                {
+                    taskId: 'task_ffffffffffffffffffffffff', title: '更新 README', status: 'pending', stage: 'draft', stageLabel: '待派遣',
+                    stageHint: '尚未派遣 Worker', priority: 'normal', workerName: null, model: null,
+                    selection: { mode: 'auto', workerId: null }, selectionLabel: 'Auto（Stella Orchestrator 選擇）',
+                    dispatch: null, queue: null, run: null, checkpoint: null,
+                    updatedAt: '2026-12-01T00:01:00Z'
+                },
+                {
+                    taskId: 'task_gggggggggggggggggggggggg', title: '整理文件', status: 'completed', stage: 'completed', stageLabel: '已完成',
+                    stageHint: '', priority: 'normal', workerName: 'alpha coder', model: 'general',
+                    selection: { mode: 'auto', workerId: null }, selectionLabel: 'Auto（Stella Orchestrator 選擇）',
+                    dispatch: { status: 'completed', label: '完成' },
+                    queue: null, run: { runId: 'run_2', status: 'completed', attempt: 1 }, checkpoint: null,
+                    updatedAt: '2026-12-01T00:03:00Z'
+                }
+            ],
+            selectedTaskId: TASK,
+            filter: 'all',
+            query: '',
+            detail: {
+                taskId: TASK,
+                title: '修正登入錯誤',
+                status: 'running',
+                statusLabel: '執行中',
+                stage: 'running',
+                stageLabel: '執行中',
+                selection: { mode: 'manual', workerId: 'worker_222222222222222222222222', workerName: 'beta generalist' },
+                selectionLabel: '指定 Worker：beta generalist',
+                dispatchLabel: '已開始',
+                dispatchStatus: 'running',
+                worker: 'worker_222222222222222222222222 v1',
+                workerName: 'beta generalist',
+                model: 'fake:fake-model',
+                run: { id: 'run_1', status: 'running', attempt: 1 },
+                session: { id: 'sess_1', status: 'active' },
+                queue: { status: 'leased', attempts: 1, maxAttempts: 3 },
+                checkpoint: { id: 'checkpoint_1', status: 'running' },
+                handoff: null,
+                artifacts: [{ artifactId: 'art_dddddddddddddddddddddddd', relPath: '.comet/artifacts/task/a.diff', sizeBytes: 120 }],
+                actions: { dispatch: false, pause: true, resume: false, cancel: true },
+                events: [{ at: '2026-12-01T00:00:00Z', type: 'coding_change_proposal' }]
+            }
+        },
+        knowledge: {
+            sources: [
+                { sourceId: 'kbs_111111111111111111111111', name: 'guide.md', kind: 'file', sourcePath: 'docs/guide.md', status: 'ready', docType: 'markdown', byteSize: 1240, errorSummary: null, index: { chunkCount: 4, lexicalStatus: 'ready', embeddingStatus: 'disabled', indexedAt: '2026-12-02T00:00:00Z' } },
+                { sourceId: 'kbs_222222222222222222222222', name: '部署注意事項', kind: 'note', sourcePath: null, status: 'ready', docType: 'markdown', byteSize: 320, errorSummary: null, index: { chunkCount: 1, lexicalStatus: 'ready', embeddingStatus: 'disabled' } },
+                { sourceId: 'kbs_333333333333333333333333', name: 'broken.md', kind: 'file', sourcePath: 'docs/broken.md', status: 'failed', docType: 'markdown', byteSize: 12, errorSummary: 'KNOWLEDGE_PARSE_BINARY: binary content', index: { chunkCount: 0, lexicalStatus: 'failed', embeddingStatus: 'disabled' } }
+            ],
+            status: { sources: { total: 3, ready: 2, failed: 1 }, chunks: 5, embeddings: 0, semanticSearch: false, embeddingProvider: { name: 'none', semantic: false, available: false } },
+            results: [{
+                chunkId: 'kbc_111111111111111111111111', sourceId: 'kbs_111111111111111111111111', documentId: 'kbd_111111111111111111111111',
+                sourceName: 'guide.md', sourcePath: 'docs/guide.md', heading: 'Deploy',
+                snippet: '先跑 migration，再重啟 worker。', content: '先跑 migration，再重啟 worker。',
+                score: 0.031, lexicalScore: 1, vectorScore: null,
+                citation: { sourceId: 'kbs_111111111111111111111111', sourceName: 'guide.md', sourcePath: 'docs/guide.md', documentId: 'kbd_111111111111111111111111', documentTitle: 'guide', documentVersion: 1, docType: 'markdown', chunkId: 'kbc_111111111111111111111111', ordinal: 2, heading: 'Deploy', startOffset: 120, endOffset: 180 }
+            }],
+            query: '部署',
+            selectedSourceId: 'kbs_111111111111111111111111',
+            detail: {
+                source: { sourceId: 'kbs_111111111111111111111111', name: 'guide.md', sourcePath: 'docs/guide.md', docType: 'markdown', document: { documentId: 'kbd_111111111111111111111111', version: 1, charCount: 1240 } },
+                chunks: [{ ordinal: 2, heading: 'Deploy', content: '先跑 migration，再重啟 worker。', startOffset: 120, endOffset: 180 }]
+            },
+            pending: false
+        },
+        sync: {
+            status: {
+                provider: { name: 'mock-neon', configured: true, enabled: false },
+                outbox: { pending: 3, processing: 1, synced: 42, failed: 1, total: 47 },
+                lastSuccessAt: '2026-12-02T12:00:00.000Z',
+                lastError: '',
+                openConflicts: 1,
+                backups: { count: 2, retention: 5, latest: { name: 'todayai-backup-manual-2026-12-02T12-00-00-000Z.db', integrity: 'ok' }, lastFailure: null }
+            },
+            backups: [
+                { name: 'todayai-backup-manual-2026-12-02T12-00-00-000Z.db', sizeBytes: 40960, integrity: 'ok', createdAt: '2026-12-02T12:00:00.000Z' },
+                { name: 'todayai-backup-manual-2026-12-01T12-00-00-000Z.db', sizeBytes: 39936, integrity: 'ok', createdAt: '2026-12-01T12:00:00.000Z' }
+            ],
+            conflicts: [{ conflictId: 'sync_conflict_111111111111111111111111', entityId: 'task_aaaaaaaaaaaaaaaaaaaaaaaa', reason: 'remote_version_newer', localVersion: 7, remoteVersion: 8 }],
+            pending: false
+        },
+        review: {
+            proposals: [{
+                proposalId: PROP, workspaceId: 'ws_cccccccccccccccc', status: 'pending', createdAt: 1,
+                stats: { additions: 12, deletions: 3, files: 2 },
+                files: [{ path: 'src/login.js', operation: 'update' }, { path: 'test/login.test.js', operation: 'create' }]
+            }]
+        },
+        more: {
+            workers: [{ workerId: 'worker_1', name: 'coding-worker', status: 'active', runtime: 'fake_runtime', version: 2, taskTypes: ['coding'] }],
+            memories: [{ memoryId: 'mem_1', title: 'Install note', content: 'npm start on 3000', kind: 'project' }],
+            checkpoints: [{ checkpointId: 'checkpoint_1', status: 'running', version: 2, taskId: TASK }],
+            settings: { coreUrl: 'http://127.0.0.1:3000', refreshIntervalSeconds: 15, taskLimit: 20, autoBindRepository: true, fontSize: 'normal' }
+        }
+    };
+    // Interaction harness helpers: mutate the rendered state the way Core would.
+    window.__state = state;
+    window.__push = () => window.postMessage({ type: 'state', state: window.__state }, '*');
+    window.acquireVsCodeApi = () => ({
+        postMessage: (message) => {
+            window.__sent.push(message);
+            if (message.type === 'ready') {
+                setTimeout(() => window.postMessage({ type: 'state', state }, '*'), 30);
+            }
+        },
+        getState: () => null,
+        setState: () => {}
+    });
+</script>
+<script type="module" src="/media/js/app.js"></script>
+</body>
+</html>
