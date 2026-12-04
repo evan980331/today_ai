@@ -23,9 +23,22 @@ router.post('/workspaces', async (req, res) => {
         const ws = await svc.create({
             sessionId: req.body && req.body.sessionId,
             owner: ownerOf(req),
-            repository: req.body ? req.body.repository : undefined
+            repository: req.body ? req.body.repository : undefined,
+            name: req.body ? req.body.name : undefined
         });
         res.status(201).json(ws);
+    } catch (e) {
+        sendError(res, e);
+    }
+});
+
+// GET /api/workspaces -> list all workspaces for the current owner.
+router.get('/workspaces', async (req, res) => {
+    try {
+        const svc = WorkspaceService.default();
+        // List all workspaces owned by the caller.
+        const workspaces = await svc.listByOwner(ownerOf(req));
+        res.json({ workspaces });
     } catch (e) {
         sendError(res, e);
     }
@@ -70,6 +83,29 @@ router.post('/workspaces/:id/archive', async (req, res) => {
         const svc = WorkspaceService.default();
         const ws = await svc.archive(req.params.id, ownerOf(req));
         res.json(ws);
+    } catch (e) {
+        sendError(res, e);
+    }
+});
+
+// POST /api/workspaces/switch { sessionId, workspaceId } -> associate workspace with session
+router.post('/workspaces/switch', async (req, res) => {
+    try {
+        const svc = WorkspaceService.default();
+        const who = ownerOf(req);
+        const { sessionId, workspaceId } = req.body || {};
+        if (!sessionId || typeof sessionId !== 'string') {
+            return res.status(400).json({ error: 'sessionId is required' });
+        }
+        if (!workspaceId || typeof workspaceId !== 'string') {
+            return res.status(400).json({ error: 'workspaceId is required' });
+        }
+        // Verify the workspace belongs to the caller.
+        const ws = await svc.getById(workspaceId, who);
+        // Create/switch: create a new workspace entry tied to this session if none active,
+        // or reuse. Since sessionId is immutable on workspace records, we simply
+        // return the target workspace; the caller uses workspaceId directly in API calls.
+        res.json({ workspaceId: ws.workspaceId, sessionId, owner: who, rootPath: ws.rootPath, status: ws.status });
     } catch (e) {
         sendError(res, e);
     }

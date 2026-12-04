@@ -1,5 +1,8 @@
 # Today AI — Cloud Coding Agent 平台架構
 
+> 長期 Local-First 規劃與 Roadmap（含本雲端文件與 Discord／SQLite 決策的關係）：[`docs/strategy/today-ai-long-term-plan.md`](strategy/today-ai-long-term-plan.md)。本檔保留歷史雲端架構，不是單一事實來源。
+
+
 > 產品名稱：**Today AI**（系統／平台名稱，維持不變）
 > Agent 語音稱呼：**Stella**（未來語音互動時的稱呼，非正式產品更名）
 > 靈感：星街彗星《Stellar Stellar》

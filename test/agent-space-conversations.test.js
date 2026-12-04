@@ -75,7 +75,10 @@ function makeDocument() {
         getElementById(id) {
             if (!doc.byId[id]) doc.byId[id] = makeElement('div', doc);
             return doc.byId[id];
-        }
+        },
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => true
     };
     return doc;
 }
@@ -110,7 +113,12 @@ function boot(fetchImpl, preseed = {}) {
     const store = { ...preseed };
     const sandbox = {
         document: doc,
-        window: {},
+        window: {
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            dispatchEvent: () => true,
+            lucide: { createIcons: () => {} }
+        },
         fetch: async (url, opts = {}) => {
             if (String(url).includes('/api/auth/me')) {
                 return makeResponse({ status: 401 });
@@ -129,9 +137,14 @@ function boot(fetchImpl, preseed = {}) {
         TextEncoder,
         setTimeout: (fn) => 0,
         clearTimeout: () => {},
-        console
+        console,
+        alert: () => {}
     };
     sandbox.window = sandbox;
+    sandbox.window.addEventListener = () => {};
+    sandbox.window.removeEventListener = () => {};
+    sandbox.window.dispatchEvent = () => true;
+    sandbox.window.alert = () => {};
     sandbox.globalThis = sandbox;
     vm.createContext(sandbox);
     vm.runInContext(APP_SRC, sandbox, { filename: 'app.js' });
@@ -152,11 +165,11 @@ function allInnerHTML(doc) {
 }
 
 function liveChildren(doc) {
-    return doc.getElementById('messages').children.filter((c) => !c.removed);
+    return doc.getElementById('chat-messages').children.filter((c) => !c.removed);
 }
 
 function convRows(doc) {
-    return doc.getElementById('space-list').children.filter((c) => !c.removed && c.dataset && c.dataset.conversationId);
+    return doc.getElementById('workspace-list').children.filter((c) => !c.removed && c.dataset && c.dataset.conversationId);
 }
 
 const okFetch = () => makeResponse({ status: 200, json: {} });
@@ -207,7 +220,7 @@ describe('Conversations', () => {
         win.switchSpace('coding');
         const a = win.getActiveConversationId();
         const b = win.newConversation('coding').conversationId;
-        doc.getElementById('user-input').value = 'x';
+        doc.getElementById('chat-input').value = 'x';
         win.switchConversation(a);
         assert.ok(liveChildren(doc).length >= 0);
         win.switchConversation(b);
@@ -312,13 +325,13 @@ describe('Conversations', () => {
         });
         win.switchSpace('coding');
         const a = win.getActiveConversationId();
-        doc.getElementById('user-input').value = 'msg A';
+        doc.getElementById('chat-input').value = 'msg A';
         await win.sendMessage();
-        assert.ok(doc.getElementById('messages').textContent.includes('hello-A'));
+        assert.ok(doc.getElementById('chat-messages').textContent.includes('hello-A'));
         const b = win.newConversation('coding').conversationId;
         assert.equal(liveChildren(doc).length, 0);
         assert.equal(win.switchConversation(a), true);
-        assert.ok(doc.getElementById('messages').textContent.includes('hello-A'));
+        assert.ok(doc.getElementById('chat-messages').textContent.includes('hello-A'));
         assert.equal(win.getActiveConversationId(), a);
         assert.ok(b !== a);
     });
@@ -331,11 +344,11 @@ describe('Conversations', () => {
             return makeResponse({ status: 200, json: {} });
         });
         win.switchSpace('coding');
-        doc.getElementById('user-input').value = 'go';
+        doc.getElementById('chat-input').value = 'go';
         await win.sendMessage();
-        assert.ok(doc.getElementById('messages').textContent.includes('code_context'));
+        assert.ok(doc.getElementById('chat-messages').textContent.includes('code_context'));
         win.newConversation('coding');
-        assert.ok(!doc.getElementById('messages').textContent.includes('code_context'));
+        assert.ok(!doc.getElementById('chat-messages').textContent.includes('code_context'));
     });
     function doc_get(win, id) {
         return win.document.getElementById(id);
@@ -431,7 +444,7 @@ describe('Proposal conversation binding', () => {
         assert.equal(win.switchConversation(a), true);
         assert.equal(await win.decideProposal('ppS', 'apply'), false);
         assert.equal(win.proposalCards.get('ppS').state, 'stale');
-        assert.ok(doc.getElementById('messages').textContent.includes('重新執行'));
+        assert.ok(doc.getElementById('chat-messages').textContent.includes('重新執行'));
     });
 });
 
@@ -454,7 +467,7 @@ describe('Execution binding', () => {
         const { win, doc } = boot(g.fetchImpl);
         win.switchSpace('coding');
         const conv = win.getActiveConversationId();
-        doc.getElementById('user-input').value = 'work';
+        doc.getElementById('chat-input').value = 'work';
         const p1 = win.sendMessage();
         await new Promise((r) => setTimeout(r, 5));
         const ex = win.getActiveExecution();
@@ -468,11 +481,11 @@ describe('Execution binding', () => {
         const g = gatedStream();
         const { win, doc } = boot(g.fetchImpl);
         win.switchSpace('coding');
-        doc.getElementById('user-input').value = '幫我修復 shooting-game 的背包問題';
+        doc.getElementById('chat-input').value = '幫我修復 shooting-game 的背包問題';
         const p1 = win.sendMessage();
         await new Promise((r) => setTimeout(r, 5));
         win.newConversation('coding');
-        doc.getElementById('user-input').value = 'other work';
+        doc.getElementById('chat-input').value = 'other work';
         await win.sendMessage();
         const texts = doc.all.filter((el) => el.tag === 'div').map((el) => el._text);
         assert.ok(texts.some((t) => t.includes('Coding') && t.includes('正在執行')));
@@ -485,7 +498,7 @@ describe('Execution binding', () => {
         const { win, doc } = boot(g.fetchImpl);
         win.switchSpace('coding');
         const a = win.getActiveConversationId();
-        doc.getElementById('user-input').value = 'work';
+        doc.getElementById('chat-input').value = 'work';
         const p1 = win.sendMessage();
         await new Promise((r) => setTimeout(r, 5));
         const before = win.getActiveExecution();
@@ -511,7 +524,7 @@ describe('Execution binding', () => {
             return makeResponse({ status: 200, json: {} });
         });
         win.switchSpace('coding');
-        doc.getElementById('user-input').value = 'work';
+        doc.getElementById('chat-input').value = 'work';
         const p1 = win.sendMessage();
         await new Promise((r) => setTimeout(r, 5));
         win.newConversation('coding');
@@ -531,11 +544,11 @@ describe('Execution binding', () => {
             return makeResponse({ status: 200, json: {} });
         });
         win.switchSpace('coding');
-        doc.getElementById('user-input').value = 'one';
+        doc.getElementById('chat-input').value = 'one';
         await win.sendMessage();
         assert.equal(win.getActiveExecution(), null);
         win.newConversation('coding');
-        doc.getElementById('user-input').value = 'two';
+        doc.getElementById('chat-input').value = 'two';
         await win.sendMessage();
         assert.equal(win.getActiveExecution(), null);
     });
@@ -543,7 +556,7 @@ describe('Execution binding', () => {
 
 describe('SSE conversation routing', () => {
     async function streamsend(win, doc, frames, fetchImpl) {
-        doc.getElementById('user-input').value = 'x';
+        doc.getElementById('chat-input').value = 'x';
         const origFetch = win.fetch;
         const enc = new TextEncoder();
         win.fetch = async (url, opts) => {
@@ -582,9 +595,9 @@ describe('SSE conversation routing', () => {
             sseFrame('message.completed', { sessionId: sessA })
         ], baseFetch());
         await win.switchConversation(b);
-        assert.ok(!doc.getElementById('messages').textContent.includes('for-A-only'));
+        assert.ok(!doc.getElementById('chat-messages').textContent.includes('for-A-only'));
         await win.switchConversation(a);
-        assert.ok(doc.getElementById('messages').textContent.includes('for-A-only'));
+        assert.ok(doc.getElementById('chat-messages').textContent.includes('for-A-only'));
     });
     it('24 tool events land in owning conversation', async () => {
         const { win, doc } = boot(baseFetch());
@@ -633,7 +646,7 @@ describe('SSE conversation routing', () => {
             sseFrame('text.delta', { content: '# Conv Title', sessionId: sessA }),
             sseFrame('message.completed', { sessionId: sessA })
         ], baseFetch());
-        const h1 = walk(doc.getElementById('messages'), 'h1');
+        const h1 = walk(doc.getElementById('chat-messages'), 'h1');
         assert.equal(h1.length, 1);
         assert.equal(h1[0].textContent, 'Conv Title');
     });
@@ -645,7 +658,7 @@ describe('SSE conversation routing', () => {
         win.newConversation('coding');
         await win.switchConversation(a);
         await streamsend(win, doc, [sseFrame('error', { message: 'conv-boom', sessionId: sessA })], baseFetch());
-        assert.ok(doc.getElementById('messages').textContent.includes('conv-boom'));
+        assert.ok(doc.getElementById('chat-messages').textContent.includes('conv-boom'));
     });
     it('28 checkpoint lands in owning conversation', async () => {
         const { win, doc } = boot(baseFetch());
@@ -667,7 +680,7 @@ describe('Sidebar accordion UI', () => {
     it('29 active space expands, others collapse', () => {
         const { win, doc } = boot(okFetch);
         win.switchSpace('coding');
-        const list = doc.getElementById('space-list');
+        const list = doc.getElementById('workspace-list');
         assert.ok(list.textContent.includes('˅'));
         assert.ok(list.textContent.includes('˃'));
         assert.ok(list.textContent.includes('＋ 新對話'));
@@ -676,7 +689,7 @@ describe('Sidebar accordion UI', () => {
         const { win, doc } = boot(okFetch);
         win.switchSpace('coding');
         win.newConversation('coding');
-        const rows = doc.getElementById('space-list').children.filter((c) => !c.removed && c.dataset && c.dataset.conversationId);
+        const rows = doc.getElementById('workspace-list').children.filter((c) => !c.removed && c.dataset && c.dataset.conversationId);
         assert.ok(rows.length > 0);
         assert.ok(rows.every((r) => r.dataset.spaceId === 'coding'));
     });
@@ -685,7 +698,7 @@ describe('Sidebar accordion UI', () => {
         win.switchSpace('coding');
         const a = win.getActiveConversationId();
         win.newConversation('coding');
-        const rows = doc.getElementById('space-list').children.filter((c) => !c.removed && c.dataset && c.dataset.conversationId === a);
+        const rows = doc.getElementById('workspace-list').children.filter((c) => !c.removed && c.dataset && c.dataset.conversationId === a);
         assert.equal(rows.length, 1);
         rows[0].click();
         assert.equal(win.getActiveConversationId(), a);
@@ -694,7 +707,7 @@ describe('Sidebar accordion UI', () => {
         const { win, doc } = boot(okFetch);
         win.switchSpace('coding');
         const before = win.listConversations('coding').length;
-        const rows = doc.getElementById('space-list').children.filter((c) => !c.removed);
+        const rows = doc.getElementById('workspace-list').children.filter((c) => !c.removed);
         const addBtn = rows.find((c) => c.textContent.includes('＋ 新對話'));
         assert.ok(addBtn);
         addBtn.click();
@@ -706,7 +719,7 @@ describe('Sidebar accordion UI', () => {
         win.newConversation('coding');
         const ov = doc.getElementById('sidebar-overlay');
         ov.classList.remove('hidden');
-        const rows = doc.getElementById('space-list').children.filter((c) => !c.removed && c.dataset && c.dataset.conversationId);
+        const rows = doc.getElementById('workspace-list').children.filter((c) => !c.removed && c.dataset && c.dataset.conversationId);
         rows[0].click();
         assert.ok(ov.classList.contains('hidden'));
     });
@@ -723,10 +736,10 @@ describe('Sidebar accordion UI', () => {
         });
         win.switchSpace('coding');
         const a = win.getActiveConversationId();
-        doc.getElementById('user-input').value = 'work';
+        doc.getElementById('chat-input').value = 'work';
         const p1 = win.sendMessage();
         await new Promise((r) => setTimeout(r, 5));
-        const rows = doc.getElementById('space-list').children.filter((c) => !c.removed && c.dataset && c.dataset.conversationId);
+        const rows = doc.getElementById('workspace-list').children.filter((c) => !c.removed && c.dataset && c.dataset.conversationId);
         const running = rows.filter((r) => r.textContent.includes('Running'));
         assert.equal(running.length, 1);
         assert.equal(running[0].dataset.conversationId, a);
@@ -743,7 +756,7 @@ describe('Conversation XSS safety', () => {
         win.switchSpace('gmail');
         win.switchSpace('coding');
         assert.ok(!allInnerHTML(doc).includes('onerror=alert'));
-        assert.ok(doc.getElementById('space-list').textContent.includes('<img src=x onerror=alert(1)>'));
+        assert.ok(doc.getElementById('workspace-list').textContent.includes('<img src=x onerror=alert(1)>'));
     });
     it('36 malicious space name stays text in accordion', () => {
         const { win, doc } = boot(okFetch);
@@ -752,7 +765,7 @@ describe('Conversation XSS safety', () => {
         doc.getElementById('new-agent-desc').value = 'd';
         win.createAgentSpace();
         assert.ok(!allInnerHTML(doc).includes('onload=alert'));
-        assert.ok(doc.getElementById('space-list').textContent.includes('<svg onload=alert(1)>'));
+        assert.ok(doc.getElementById('workspace-list').textContent.includes('<svg onload=alert(1)>'));
     });
     it('37 malicious description stays text in accordion', () => {
         const { win, doc } = boot(okFetch);
@@ -760,14 +773,14 @@ describe('Conversation XSS safety', () => {
         doc.getElementById('new-agent-desc').value = '<script>alert(9)</script>';
         win.createAgentSpace();
         assert.ok(!allInnerHTML(doc).includes('<script>alert'));
-        const list = doc.getElementById('space-list');
+        const list = doc.getElementById('workspace-list');
         assert.ok(list.textContent.includes('<script>alert(9)</script>'));
     });
 });
 
 describe('Accordion collapse + block notice + history errors', () => {
     function spaceRow(doc, spaceId) {
-        return doc.getElementById('space-list').children.find((c) => !c.removed && c.dataset && c.dataset.spaceId === spaceId && !c.dataset.conversationId) || null;
+        return doc.getElementById('workspace-list').children.find((c) => !c.removed && c.dataset && c.dataset.spaceId === spaceId && !c.dataset.conversationId) || null;
     }
     it('38 collapse keeps active space+conversation, creates nothing', () => {
         const { win, doc, fetchCalls } = boot(okFetch);
@@ -780,10 +793,10 @@ describe('Accordion collapse + block notice + history errors', () => {
         assert.equal(win.getActiveSpace().spaceId, 'coding');
         assert.equal(win.getActiveConversationId(), conv);
         assert.equal(fetchCalls.length, callsBefore);
-        assert.ok(!doc.getElementById('space-list').textContent.includes('＋ 新對話'));
+        assert.ok(!doc.getElementById('workspace-list').textContent.includes('＋ 新對話'));
         row.click();
         assert.equal(win.getActiveConversationId(), conv);
-        assert.ok(doc.getElementById('space-list').textContent.includes('＋ 新對話'));
+        assert.ok(doc.getElementById('workspace-list').textContent.includes('＋ 新對話'));
     });
     it('39 blocked notice names running space and conversation', async () => {
         let release;
@@ -797,11 +810,11 @@ describe('Accordion collapse + block notice + history errors', () => {
             return makeResponse({ status: 200, json: {} });
         });
         win.switchSpace('coding');
-        doc.getElementById('user-input').value = '幫我修復 shooting-game 的背包問題';
+        doc.getElementById('chat-input').value = '幫我修復 shooting-game 的背包問題';
         const p1 = win.sendMessage();
         await new Promise((r) => setTimeout(r, 5));
         win.newConversation('coding');
-        doc.getElementById('user-input').value = 'other';
+        doc.getElementById('chat-input').value = 'other';
         await win.sendMessage();
         const texts = doc.all.filter((el) => el.tag === 'div').map((el) => el._text);
         const note = texts.find((t) => t.includes('正在執行'));

@@ -63,7 +63,10 @@ function makeDocument() {
         getElementById(id) {
             if (!doc.byId[id]) doc.byId[id] = makeElement('div', doc);
             return doc.byId[id];
-        }
+        },
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => true
     };
     return doc;
 }
@@ -100,7 +103,12 @@ function boot(fetchImpl) {
     const store = {};
     const sandbox = {
         document: doc,
-        window: {},
+        window: {
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            dispatchEvent: () => true,
+            lucide: { createIcons: () => {} }
+        },
         fetch: async (url, opts = {}) => {
             // Logged-out baseline: no background history/session fetches.
             if (String(url).includes('/api/auth/me')) {
@@ -119,9 +127,14 @@ function boot(fetchImpl) {
         TextEncoder,
         setTimeout: (fn) => 0,
         clearTimeout: () => {},
-        console
+        console,
+        alert: () => {}
     };
     sandbox.window = sandbox;
+    sandbox.window.addEventListener = () => {};
+    sandbox.window.removeEventListener = () => {};
+    sandbox.window.dispatchEvent = () => true;
+    sandbox.window.alert = () => {};
     sandbox.globalThis = sandbox;
     vm.createContext(sandbox);
     vm.runInContext(APP_SRC, sandbox, { filename: 'app.js' });
@@ -326,7 +339,7 @@ describe('P3-7 stream + safety behaviors', () => {
             seen.push(String(url));
             return fetchImpl(String(url), opts || {});
         });
-        doc.getElementById('user-input').value = 'fix it';
+        doc.getElementById('chat-input').value = 'fix it';
         await win.sendMessage();
         return { win, doc, seen };
     }
@@ -388,7 +401,7 @@ describe('P3-7 stream + safety behaviors', () => {
         const countNotes = () => doc.all.filter((el) => el._text.includes('等待批准') && el.tag === 'div').length;
         const before = countNotes();
         assert.ok(before >= 1);
-        doc.getElementById('user-input').value = 'again';
+        doc.getElementById('chat-input').value = 'again';
         await win.sendMessage();
         assert.equal(countNotes(), before);
     });

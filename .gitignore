@@ -1,4 +1,4 @@
-﻿.env
+.env
 .env.*
 !.env.example
 node_modules/
@@ -11,4 +11,19 @@ gcp-oauth.keys.json
 google-oauth-client.json
 # P2-C Native Calendar OAuth client JSON (never commit)
 google-calendar-oauth-client.json
+
+# P8 MCP credential master key (never commit; created with mode 0600)
+data/mcp-secrets.key
+data/mcp-secrets.key-*
+
+# SQLite local databases and WAL / SHM files
+data/*.db
+data/*.db-wal
+data/*.db-shm
+*.db
+*.db-wal
+*.db-shm
+
+# VS Code extension build output (only the tracked release VSIX is force-added)
+vscode-extension/dist/
 

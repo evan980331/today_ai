@@ -1,0 +1,107 @@
+{
+  "formatVersion": 1,
+  "notes": "Provider-neutral AI resource profiles. Hardware VRAM numbers are capacity planning inputs only; a model's context window always comes from its model profile, never from VRAM. Override this file with TODAYAI_AI_PROFILES=/path/to/profiles.json.",
+  "defaults": {
+    "hardwareProfile": "rtx-5070-ti-12gb",
+    "modelProfile": "ollama:qwen2.5-coder:7b"
+  },
+  "hardwareProfiles": {
+    "rtx-5070-ti-12gb": {
+      "label": "NVIDIA RTX 5070 Ti 12GB (planned production target)",
+      "vramTotalMiB": 12288,
+      "reservedMiB": 1536,
+      "safetyMarginMiB": 512,
+      "maxConcurrentModels": 1,
+      "notes": "reservedMiB covers OS/desktop/compositor; safetyMarginMiB absorbs driver and allocator overhead. Neither is available to models."
+    },
+    "dev-mx330-2gb": {
+      "label": "NVIDIA GeForce MX330 2GB (development machine only, not a deployment target)",
+      "vramTotalMiB": 2048,
+      "reservedMiB": 512,
+      "safetyMarginMiB": 128,
+      "maxConcurrentModels": 1,
+      "notes": "Recorded for probe comparison only; never used to size a production model or context window."
+    }
+  },
+  "modelProfiles": {
+    "ollama:qwen2.5-coder:7b": {
+      "provider": "ollama",
+      "model": "qwen2.5-coder:7b",
+      "contextLimit": 16384,
+      "tokenizer": "default",
+      "vramReservationMiB": 6144,
+      "unloadAfterMs": 600000,
+      "costPer1kTokens": 0,
+      "latencyClass": "local",
+      "capabilities": { "taskTypes": ["coding", "review", "planning"], "supportsTools": true },
+      "allocation": { "system": 0.08, "memory": 0.22, "task": 0.15, "history": 0.30, "toolOutput": 0.25 }
+    },
+    "ollama:llama3.1:8b": {
+      "provider": "ollama",
+      "model": "llama3.1:8b",
+      "contextLimit": 16384,
+      "tokenizer": "default",
+      "vramReservationMiB": 6656,
+      "unloadAfterMs": 600000,
+      "costPer1kTokens": 0,
+      "latencyClass": "local",
+      "capabilities": { "taskTypes": ["general", "planning", "coding"], "supportsTools": true },
+      "allocation": { "system": 0.08, "memory": 0.25, "task": 0.15, "history": 0.27, "toolOutput": 0.25 }
+    },
+    "acp:agent-default": {
+      "provider": "acp",
+      "model": "agent-default",
+      "tokenizer": "default",
+      "vramReservationMiB": 0,
+      "unloadAfterMs": 0,
+      "costPer1kTokens": null,
+      "latencyClass": "external-agent",
+      "capabilities": {
+        "loadsModels": false,
+        "unloadable": false,
+        "taskTypes": ["*"],
+        "capabilityTags": ["general", "coding", "review", "planning", "research", "writing", "analysis"],
+        "supportsTools": true
+      }
+    },
+    "local:comet-analysis-heuristic": {
+      "provider": "local",
+      "model": "comet-analysis-heuristic",
+      "contextLimit": 32000,
+      "tokenizer": "default",
+      "vramReservationMiB": 0,
+      "unloadAfterMs": 0,
+      "costPer1kTokens": 0,
+      "latencyClass": "in-process",
+      "capabilities": {
+        "loadsModels": false,
+        "unloadable": false,
+        "taskTypes": ["writing", "analysis", "review"],
+        "capabilityTags": ["writing", "analysis", "review"],
+        "supportsTools": false
+      }
+    },
+    "fake:fake-model": {
+      "provider": "fake",
+      "model": "fake-model",
+      "contextLimit": 8000,
+      "tokenizer": "default",
+      "vramReservationMiB": 0,
+      "unloadAfterMs": 0,
+      "costPer1kTokens": 0,
+      "latencyClass": "in-process",
+      "capabilities": { "loadsModels": false, "unloadable": false, "taskTypes": ["general", "testing", "coding"], "supportsTools": false }
+    },
+    "openai:gpt-4.1-mini": {
+      "provider": "openai",
+      "model": "gpt-4.1-mini",
+      "contextLimit": 128000,
+      "tokenizer": "default",
+      "vramReservationMiB": 0,
+      "unloadAfterMs": 0,
+      "costPer1kTokens": 0.0004,
+      "latencyClass": "network",
+      "capabilities": { "loadsModels": false, "unloadable": false, "taskTypes": ["general", "planning", "review"], "supportsTools": true }
+    }
+  }
+}

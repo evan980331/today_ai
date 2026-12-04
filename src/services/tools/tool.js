@@ -111,6 +111,7 @@ function validateToolInput(tool, input) {
 // Execution context contract (per execution — never shared across runs).
 // Fields:
 //   taskId, sessionId : string|null routing identifiers
+//   workerId          : string|null Worker selected for this run (MCP grants)
 //   owner             : string|null authenticated owner (server-supplied;
 //                       tools must never accept owner from tool input)
 //   signal            : AbortSignal|null
@@ -127,12 +128,15 @@ function createExecutionContext(fields = {}) {
         : (src.task && src.task.sessionId !== undefined ? src.task.sessionId : null);
     const owner = src.owner !== undefined ? src.owner
         : (src.task && src.task.owner !== undefined ? src.task.owner : null);
+    const workerId = src.workerId !== undefined ? src.workerId
+        : (src.task && src.task.workerId !== undefined ? src.task.workerId : null);
     const signal = src.signal !== undefined ? src.signal
         : (src.step !== undefined ? undefined : null);
     const ctx = {
         taskId: typeof taskId === 'string' ? taskId : (taskId === null || taskId === undefined ? null : String(taskId)),
         sessionId: typeof sessionId === 'string' ? sessionId : (sessionId === null || sessionId === undefined ? null : String(sessionId)),
         owner: typeof owner === 'string' && owner.trim() ? owner.trim().slice(0, 256) : null,
+        workerId: typeof workerId === 'string' && workerId.trim() ? workerId.trim().slice(0, 128) : null,
         signal: signal === undefined ? null : signal,
         timeoutMs: typeof src.timeoutMs === 'number' && Number.isFinite(src.timeoutMs) && src.timeoutMs > 0
             ? Math.floor(src.timeoutMs)

@@ -58,6 +58,17 @@ class MemoryCheckpointStore {
     constructor() {
         this.rows = new Map(); // checkpointId -> record
     }
+    async listByOwner(ownerId, { status = null, limit = 50, sessionId = null } = {}) {
+        const out = [];
+        for (const row of this.rows.values()) {
+            if (row.ownerId !== ownerId) continue;
+            if (status && row.status !== status) continue;
+            if (sessionId && row.sessionId !== sessionId) continue;
+            out.push({ ...row, state: JSON.parse(JSON.stringify(row.state)) });
+        }
+        out.sort((a, b) => (a.updatedAt === b.updatedAt ? 0 : (a.updatedAt < b.updatedAt ? 1 : -1)));
+        return out.slice(0, Number.isInteger(limit) ? limit : 50);
+    }
     async create(record) {
         if (this.rows.has(record.checkpointId)) return null;
         const now = new Date().toISOString();
@@ -178,6 +189,7 @@ function sharedMemoryStore() {
 }
 
 function resetSharedMemoryForTests() {
+    require('../db/sqliteDb').resetTestDatabase();
     sharedMemory = null;
 }
 
@@ -188,12 +200,15 @@ function checkOwner(ownerId) {
     return ownerId.trim();
 }
 
+const { SqliteCheckpointStore } = require('./sqliteStorageAdapters');
+
 class AgentCheckpointService {
     constructor(store) {
         this.store = store || sharedMemoryStore();
     }
+    // P1.5: durable checkpoints live in SQLite (`agent_checkpoints`) with CAS.
     static default() {
-        return new AgentCheckpointService(db.getSql() ? new DbCheckpointStore() : sharedMemoryStore());
+        return new AgentCheckpointService(new SqliteCheckpointStore());
     }
     async create({ ownerId, sessionId = null, workspaceId = null, state = {} } = {}) {
         const who = checkOwner(ownerId);
@@ -213,6 +228,15 @@ class AgentCheckpointService {
         });
         if (!rec) throw cpError(409, 'CHECKPOINT_CONFLICT', 'checkpoint id collision, retry creation');
         return rec;
+    }
+    // Owner-scoped listing used by GET /api/checkpoints. Backed by the store
+    // (SQLite in production), never by an in-process cache.
+    async list(ownerId, { limit = 50, sessionId = null, status = null } = {}) {
+        const who = checkOwner(ownerId);
+        if (typeof this.store.listByOwner !== 'function') return [];
+        const bounded = Number.isInteger(limit) ? Math.min(Math.max(limit, 1), 200) : 50;
+        const rows = await this.store.listByOwner(who, { limit: bounded, sessionId, status });
+        return rows.filter(rec => !sessionId || rec.sessionId === sessionId);
     }
     // Owner-scoped read. Unknown, foreign, or session-mismatched ids all
     // look like 404 — one session can never probe another's checkpoint.

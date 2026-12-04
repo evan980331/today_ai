@@ -160,7 +160,7 @@ describe('P2-G metadata integrity', () => {
         assert.deepEqual(md, before);
         assert.deepEqual(toolRegistry.list(), before);
     });
-    it('all 15 native tools carry the specified capabilities', () => {
+    it('all 17 native tools carry the specified capabilities', () => {
         const md = fullMetadata();
         const byName = new Map(md.map((m) => [m.name, m]));
         const expected = {
@@ -178,9 +178,22 @@ describe('P2-G metadata integrity', () => {
             'filesystem.read': ['filesystem.read'],
             'filesystem.list': ['filesystem.read', 'filesystem.list'],
             'filesystem.write': ['filesystem.write'],
-            'filesystem.createDirectory': ['filesystem.write', 'filesystem.createDirectory']
+            'filesystem.createDirectory': ['filesystem.write', 'filesystem.createDirectory'],
+            'code_context': ['workspace.read', 'code.read'],
+            'command_execute': ['command.execute'],
+            'test_runner': ['test.run'],
+            'git_status': ['git.status'],
+            'git_diff': ['git.diff'],
+            'git_log': ['git.log'],
+            'git_branch': ['git.branch'],
+            'git_add': ['git.add'],
+            'git_commit': ['git.commit'],
+            'change_propose': ['change.propose'],
+            'change_get': ['change.read'],
+            'change_apply': ['change.apply'],
+            'change_reject': ['change.reject']
         };
-        assert.equal(md.length, 15);
+        assert.equal(md.length, 28);
         for (const [name, caps] of Object.entries(expected)) {
             assert.deepEqual(byName.get(name).capabilities, caps, name);
         }

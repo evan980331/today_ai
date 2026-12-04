@@ -41,6 +41,22 @@ function sendError(res, err) {
     res.status(status).json({ error: (err && err.message) || '執行失敗', code, causeCode });
 }
 
+// GET /api/change-proposals?status=pending -> owner-scoped review queue.
+router.get('/change-proposals', async (req, res) => {
+    const owner = ownerOf(req, res);
+    if (!owner) return;
+    try {
+        const status = req.query && typeof req.query.status === 'string' ? req.query.status : null;
+        const limit = req.query && req.query.limit !== undefined ? Number(req.query.limit) : 50;
+        if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+            return res.status(400).json({ error: 'limit must be 1-200', code: 'PROPOSAL_INVALID' });
+        }
+        res.json({ proposals: require('../services/changeProposalService').listProposals({ owner, status, limit }) });
+    } catch (e) {
+        sendError(res, e);
+    }
+});
+
 // GET /api/change-proposals/:id?sessionId=xxx -> proposal with diffs.
 router.get('/change-proposals/:id', async (req, res) => {
     const owner = ownerOf(req, res);

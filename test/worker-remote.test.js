@@ -195,7 +195,14 @@ describe('P0.7 remote client contract', () => {
         const e = await c.execute('wrk_x', { prompt: '   ' }).then(() => null, (er) => er);
         assert.equal(e.code, 'WORKER_BAD_ARG');
         assert.throws(() => new RemoteWorkerClient({ baseUrl: '', secret: 's' }), /baseUrl/);
-        assert.throws(() => new RemoteWorkerClient({ baseUrl: 'http://x', secret: '' }), /secret/);
+        const savedSecret = process.env.WORKER_SHARED_SECRET;
+        delete process.env.WORKER_SHARED_SECRET;
+        try {
+            assert.throws(() => new RemoteWorkerClient({ baseUrl: 'http://x', secret: '' }), /secret/);
+        } finally {
+            if (savedSecret !== undefined) process.env.WORKER_SHARED_SECRET = savedSecret;
+            else delete process.env.WORKER_SHARED_SECRET;
+        }
     });
 });
 

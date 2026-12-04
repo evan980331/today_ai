@@ -32,6 +32,10 @@ module.exports = (req, res) => {
             req.url = cand;
         }
     }
-    const app = require('../src/app');
+    // LINE Bridge 請求只需要 Relay（傳輸/佇列），不需載入完整 app
+    // （避免 native tools 註冊與本機資源路由）。Relay 在本機 Connector 端
+    // 執行真正的 Agent，公開 Relay 不做本機命令或檔案存取。
+    const isLine = req.url === '/api/line' || req.url.startsWith('/api/line/');
+    const app = isLine ? require('../src/relayApp') : require('../src/app');
     return app(req, res);
 };

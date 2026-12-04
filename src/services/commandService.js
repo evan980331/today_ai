@@ -177,8 +177,15 @@ async function execute({ workspaceId = null, sessionId = null, owner = null, exe
     let file;
     let spawnArgs;
     if (spec.viaCmd) {
+        // cmd.exe /s /c expects ONE quoted command line. Passing the argv as
+        // separate arguments makes cmd treat `"npm" "test"` as one broken
+        // token, so build the line and quote it as a whole.
         file = process.env.ComSpec || 'cmd.exe';
-        spawnArgs = ['/d', '/s', '/c', `"${spec.canonical}"`, ...argv.map(policy.quoteForCmd)];
+        // The executable is an allowlisted bare name (no spaces), so it stays
+        // unquoted; each validated arg is quoted. cmd.exe receives the line
+        // verbatim (see windowsVerbatimArguments below).
+        const line = [spec.canonical, ...argv.map(policy.quoteForCmd)].join(' ');
+        spawnArgs = ['/d', '/s', '/c', line];
     } else {
         file = spec.canonical;
         spawnArgs = argv;
@@ -194,6 +201,9 @@ async function execute({ workspaceId = null, sessionId = null, owner = null, exe
                 cwd: cwdReal,
                 env: scrubbedEnv(),
                 windowsHide: true,
+                // cmd.exe must receive the /c command line verbatim; Node's
+                // default quoting would double the inner quotes.
+                windowsVerbatimArguments: spec.viaCmd === true,
                 stdio: ['ignore', 'pipe', 'pipe']
             });
         } catch (e) {

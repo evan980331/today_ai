@@ -43,6 +43,12 @@ describe('P3-1 lifecycle', () => {
         assert.ok(ws.createdAt && ws.updatedAt);
         assert.ok(fs.existsSync(ws.rootPath));
     });
+    it('create accepts an optional display name', async () => {
+        const s = svc();
+        const ws = await s.create({ sessionId: sid(), owner: 'alice', name: 'today-ai-main' });
+        assert.equal(ws.name, 'today-ai-main');
+        await assert.rejects(() => s.create({ sessionId: sid(), owner: 'alice', name: '   ' }), (e) => e.status === 400);
+    });
     it('create is idempotent per active session', async () => {
         const s = svc();
         const id = sid();

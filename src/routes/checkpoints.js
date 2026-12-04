@@ -64,6 +64,25 @@ function sendError(res, err) {
     res.status(status).json({ error: (err && err.message) || '執行失敗', code, causeCode });
 }
 
+// GET /api/checkpoints -> list checkpoints for the current owner.
+router.get('/checkpoints', async (req, res) => {
+    const owner = ownerOf(req, res);
+    if (!owner) return;
+    try {
+        // P1.5: the list is served from the durable checkpoint store (SQLite),
+        // always scoped to the logged-in owner.
+        const rawLimit = req.query ? req.query.limit : undefined;
+        const limit = rawLimit === undefined || rawLimit === '' ? undefined : Number(rawLimit);
+        if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 200)) {
+            return res.status(400).json({ error: 'limit must be an integer between 1 and 200', code: 'CHECKPOINT_INVALID' });
+        }
+        const rows = await AgentCheckpointService.default().list(owner, { limit, sessionId: sessionOf(req) });
+        res.json({ checkpoints: rows.map(publicView) });
+    } catch (e) {
+        sendError(res, e);
+    }
+});
+
 router.get('/checkpoints/:id', async (req, res) => {
     const owner = ownerOf(req, res);
     if (!owner) return;

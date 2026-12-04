@@ -45,6 +45,12 @@ function has(name) {
     return tools.has(name);
 }
 
+// Dynamic MCP tools are removed when their server stops or updates. Native
+// tools are never unregistered by P8, so their existing behavior is unchanged.
+function unregister(name) {
+    return tools.delete(name);
+}
+
 // Stable discovery metadata. Returns fresh copies on every call so callers
 // can never mutate registry-internal state. Never exposes execute().
 function list() {
@@ -124,6 +130,9 @@ async function execute(name, input, context) {
         if (isTimeoutError(e)) throw e;
         if (e && e.status === 400) throw e;
         if (e && e.code === 'TOOL_NOT_FOUND') throw e;
+        // MCP permission/protocol errors keep their stable code for the API and
+        // audit; they are not retryable tool-execution failures.
+        if (e && typeof e.code === 'string' && e.code.startsWith('MCP_')) throw e;
         throw Object.assign(new Error((e && e.message) || 'tool execution failed'), {
             code: 'TOOL_EXECUTION_ERROR',
             status: (e && e.status) || 500,
@@ -141,4 +150,4 @@ function _clearForTests() {
     tools.clear();
 }
 
-module.exports = { register, get, has, list, describe, validateAll, execute, _clearForTests };
+module.exports = { register, unregister, get, has, list, describe, validateAll, execute, _clearForTests };

@@ -3,9 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Today AI - OpenCode Dashboard</title>
+    <title>Project Comet — Stella Local IDE</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Monaco Editor -->
+    <script>
+        window.MonacoEnvironment = {
+            getWorkerUrl: function (moduleId, label) {
+                if (label === 'json' || label === 'css' || label === 'html' || label === 'typescript' || label === 'javascript') {
+                    return 'https://cdn.jsdelivr.net/npm/monaco-editor@0.50.0/min/vs/editor.editor.worker.js';
+                }
+                return 'https://cdn.jsdelivr.net/npm/monaco-editor@0.50.0/min/vs/editor.editor.worker.js';
+            }
+        };
+    </script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/monaco-editor@0.50.0/min/vs/editor/editor.main.css">
+    <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.50.0/min/vs/loader.js"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -22,23 +35,31 @@
         * { min-width: 0; }
         html, body { overflow-x: hidden; }
         pre, code { white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; max-width: 100%; }
-        #chat-container::-webkit-scrollbar { width: 6px; }
-        /* 禁止 double-tap zoom 但保留 pinch zoom */
         button, a, [onclick] { touch-action: manipulation; }
-        /* 防止 iOS 鍵盤聚焦自動放大：input 需 >=16px */
         @media (max-width: 768px) {
-            #user-input, #login-username, #login-password { font-size: 16px !important; }
+            input, select, textarea { font-size: 16px !important; }
         }
+        .monaco-container { width: 100%; height: 100%; min-height: 200px; }
+        .tree-item { cursor: pointer; }
+        .tree-item:hover { background: rgba(255,255,255,0.05); }
+        .tree-item.selected { background: rgba(99,102,241,0.2); border-right: 3px solid #6366f1; }
+        .tab-close:hover { background: rgba(255,255,255,0.1); }
+        .panel-tab.active { border-bottom: 2px solid #6366f1; color: #6366f1; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.3); }
     </style>
 </head>
 <body class="bg-slate-950 text-slate-100 font-sans flex overflow-hidden" style="height:100dvh; height:100vh; min-height:0">
+
     <!-- 登入畫面 -->
     <div id="login-overlay" class="fixed inset-0 bg-slate-950 z-50 flex items-center justify-center p-4 hidden">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-8 w-full max-w-sm shadow-2xl">
             <div class="flex items-center space-x-3 mb-6">
                 <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center font-bold text-white">T</div>
                 <div>
-                    <h2 class="text-lg font-bold">Today AI 登入</h2>
+                    <h2 class="text-lg font-bold">Stella / Project Comet 登入</h2>
                     <p class="text-xs text-slate-400">請輸入帳號與密碼</p>
                 </div>
             </div>
@@ -57,82 +78,174 @@
         </div>
     </div>
 
-    <!-- 手機遮罩 -->
-    <div id="sidebar-overlay" class="fixed inset-0 bg-black/50 z-30 hidden" onclick="toggleSidebar()"></div>
-    <!-- 側邊欄 -->
-    <aside id="sidebar" class="w-64 bg-slate-900 border-r border-slate-800 flex flex-col justify-between p-4 hidden md:flex fixed md:static inset-y-0 left-0 z-40 transform -translate-x-full md:translate-x-0 transition-transform duration-200 overflow-y-auto">
-        <div>
-            <div class="flex items-center space-x-3 px-2 mb-6">
-                <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white">T</div>
-                <span class="text-lg font-bold tracking-wide">Today AI</span>
-            </div>
-            <button onclick="toggleNewAgentForm()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2 px-4 rounded-xl flex items-center justify-center space-x-2 transition mb-4 shadow-lg shadow-indigo-600/20 min-h-[44px]">
-                <i data-lucide="plus" class="w-4 h-4"></i>
-                <span>New Agent</span>
-            </button>
-            <div id="new-agent-form" class="hidden mb-4 p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2">
-                <input id="new-agent-name" type="text" maxlength="40" placeholder="名稱（例如：Review）" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-indigo-500 min-h-[44px]">
-                <input id="new-agent-icon" type="text" maxlength="8" placeholder="圖示（例如：🤖）" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-indigo-500 min-h-[44px]">
-                <input id="new-agent-desc" type="text" maxlength="120" placeholder="描述（選填）" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-indigo-500 min-h-[44px]">
-                <div class="flex gap-2">
-                    <button onclick="toggleNewAgentForm()" class="flex-1 bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm py-2 rounded-lg min-h-[44px]">取消</button>
-                    <button onclick="createAgentSpace()" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white text-sm py-2 rounded-lg min-h-[44px]">建立</button>
-                </div>
-            </div>
-            <div class="flex items-center justify-between px-2 mb-2">
-                <span class="text-xs font-semibold text-slate-400 tracking-wider">Agent Spaces</span>
-            </div>
-            <div id="space-list" class="space-y-1 overflow-y-auto max-h-[50vh] pr-1 mb-3">
-                <div class="text-xs text-slate-500 px-2 py-2">載入中...</div>
-            </div>
-        </div>
-    </aside>
-
-    <!-- 主區域 -->
-    <main class="flex-1 flex flex-col h-full bg-slate-950 relative min-w-0 overflow-hidden">
-        <header class="h-16 border-b border-slate-800/60 flex items-center justify-between px-4 md:px-6 bg-slate-950/80 backdrop-blur shrink-0 relative z-20">
-            <div class="flex items-center gap-2 md:hidden relative z-30">
-                <button onclick="toggleSidebar()" type="button" class="p-2 rounded-lg hover:bg-slate-800 text-slate-400 min-w-[44px] min-h-[44px] flex items-center justify-center pointer-events-auto relative z-30" aria-label="選單">
+    <!-- 主應用介面（登入後顯示） -->
+    <div id="app-shell" class="hidden flex flex-col h-full overflow-hidden">
+        
+        <!-- 頂部導覽列 -->
+        <header class="h-12 border-b border-slate-800/60 flex items-center justify-between px-4 bg-slate-900/80 backdrop-blur shrink-0 z-20 flex-shrink-0">
+            <div class="flex items-center gap-3">
+                <button id="toggleSidebarBtn" class="p-2 rounded-lg hover:bg-slate-800 text-slate-400 min-w-[40px] min-h-[40px] flex items-center justify-center">
                     <i data-lucide="menu" class="w-5 h-5">☰</i>
                 </button>
-                <span id="active-space-icon" class="text-base leading-none">🏠</span>
-                <span id="active-space-name" class="font-bold text-sm">General</span>
+                <div class="flex items-center gap-2 hidden md:flex">
+                    <div class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
+                    <span id="workspace-name" class="text-sm font-medium text-slate-200 truncate max-w-md">未選擇工作區</span>
+                </div>
+                <div id="workspace-selector" class="hidden md:flex items-center gap-2 ml-4">
+                    <div class="relative">
+                        <button id="workspace-btn" class="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-300" onclick="toggleWorkspaceDropdown()">
+                            <i data-lucide="folder" class="w-3 h-3"></i>
+                            <span id="workspace-display">選擇工作區</span>
+                            <i data-lucide="chevron-down" class="w-3 h-3"></i>
+                        </button>
+                        <div id="workspace-dropdown" class="hidden absolute right-0 mt-1 w-48 bg-slate-800 border border-slate-700 rounded-lg shadow-lg z-50 flex flex-col">
+                            <div class="px-2 py-1 text-xs text-slate-400 uppercase font-semibold border-b border-slate-700">工作區列表</div>
+                            <div id="workspace-list" class="py-1 max-h-48 overflow-y-auto">
+                                <!-- workspace items injected here -->
+                            </div>
+                            <div class="px-2 py-1 border-t border-slate-700">
+                                <button onclick="createWorkspace(); toggleWorkspaceDropdown();" class="w-full text-left bg-slate-800 hover:bg-slate-700 text-xs text-indigo-400 px-2 py-1.5 rounded">建立新工作區</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <div class="hidden md:flex items-center space-x-2 text-sm text-slate-400">
-                <span id="current-date"></span>
-            </div>
-            <div class="flex items-center space-x-3">
-                <button onclick="doLogout()" class="text-xs px-3 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">登出</button>
+            <div class="flex items-center gap-2">
+                <span id="current-date" class="text-xs text-slate-400 hidden sm:inline"></span>
+                <button onclick="doLogout()" class="text-xs px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">登出</button>
             </div>
         </header>
 
-        <!-- 對話/卡片區 -->
-        <div id="chat-container" class="flex-1 overflow-y-auto p-4 md:p-6 max-w-3xl w-full mx-auto space-y-4 md:space-y-6 min-w-0">
-            <div id="welcome-section" class="text-center my-8 space-y-3 px-2">
-                <h1 class="text-2xl md:text-3xl font-bold tracking-tight text-slate-100">開始與 Today AI 對話</h1>
-                <p class="text-slate-400 text-sm">選擇左側 Agent Space，或直接輸入訊息開始。</p>
-            </div>
+        <!-- 主內容區：左側檔案樹 + 中間編輯器 + 下方面板 -->
+        <div class="flex-1 flex overflow-hidden relative">
+            
+            <!-- 側邊欄：檔案總管 -->
+            <aside id="sidebar" class="w-64 bg-slate-900 border-r border-slate-800 flex flex-col flex-shrink-0 transform transition-transform duration-200 -translate-x-full md:-translate-x-0 md:static z-30">
+                <div class="flex items-center justify-between px-3 py-2 bg-slate-900/80 border-b border-slate-800 flex-shrink-0">
+                    <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">總管</span>
+                    <button id="newFileBtn" class="p-1.5 hover:bg-slate-800 rounded text-slate-400 hover:text-white" title="新增檔案">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div class="flex-1 overflow-y-auto p-1" id="file-tree-container">
+                    <div class="text-xs text-slate-500 px-2 py-2 text-center">載入中...</div>
+                </div>
+                <div class="px-3 py-2 text-xs text-slate-500 bg-slate-900/50 border-t border-slate-800 flex-shrink-0">
+                    <div id="workspace-path" class="truncate">工作區路徑：-</div>
+                </div>
+            </aside>
 
-            <div id="messages" class="space-y-4"></div>
+            <!-- 側邊欄遮罩 -->
+            <div id="sidebar-overlay" class="fixed inset-0 bg-black/50 z-20 hidden md:hidden" onclick="toggleSidebar()"></div>
+
+            <!-- 中間：編輯器區域 -->
+            <main class="flex-1 flex flex-col overflow-hidden min-w-0 relative">
+                
+                <!-- 分頁列 -->
+                <div id="tab-bar" class="flex border-b border-slate-800 flex-shrink-0 overflow-x-auto scrollbar-none">
+                    <div class="flex flex-nowrap" id="tab-list"></div>
+                    <div class="flex-1"></div>
+                    <button id="newTabBtn" class="px-2 py-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-l" title="新增分頁">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- 編輯器容器 -->
+                <div id="editor-container" class="flex-1 overflow-hidden relative bg-slate-950 flex flex-col min-h-0">
+                    <!-- 空白狀態 -->
+                    <div id="editor-empty" class="absolute inset-0 flex flex-col items-center justify-center text-slate-500 z-10 pointer-events-none">
+                        <div class="w-16 h-16 bg-slate-800 rounded-lg flex items-center justify-center mb-3">
+                            <i data-lucide="file" class="w-8 h-8"></i>
+                        </div>
+                        <p class="text-sm">選擇檔案以開始編輯</p>
+                        <p class="text-xs text-slate-600 mt-1">支援程式碼編輯、搜尋與多開分頁</p>
+                    </div>
+                    <div id="editor-mount" class="monaco-container hidden flex-1"></div>
+                </div>
+
+                <!-- 編輯器狀態列 -->
+                <div id="editor-status" class="h-6 border-t border-slate-800 flex items-center px-3 text-xs text-slate-400 flex-shrink-0 bg-slate-900/50">
+                    <span id="status-encoding">UTF-8</span>
+                    <span class="mx-1">·</span>
+                    <span id="status-eol">LF</span>
+                    <span class="mx-1">·</span>
+                    <span id="status-mode">文字</span>
+                    <div class="flex-1"></div>
+                    <span id="status-saved" class="text-emerald-400">已儲存</span>
+                </div>
+            </main>
         </div>
 
-        <!-- 輸入框 -->
-        <div class="p-3 md:p-4 max-w-3xl w-full mx-auto shrink-0" style="padding-bottom:max(0.75rem,env(safe-area-inset-bottom))">
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-2 shadow-2xl focus-within:border-indigo-500/50 transition">
-                <textarea id="user-input" rows="2" placeholder="輸入指令，例如：『重構 src/server.js 程式碼，增加日誌記錄』..." class="w-full bg-transparent text-slate-100 placeholder-slate-500 resize-none outline-none px-3 pt-2 text-sm min-w-0 break-words"></textarea>
-                <div class="flex items-center justify-between pt-2 border-t border-slate-800/50 px-2 gap-2">
-                    <span class="text-xs text-slate-500 hidden sm:inline">提示：Enter 發送，Shift+Enter 換行</span>
-                    <span class="text-xs text-slate-500 sm:hidden">Enter 發送</span>
-                    <button type="button" id="stop-button" onclick="stopExecution()" class="bg-red-600 hover:bg-red-500 text-white p-2 rounded-xl transition items-center justify-center shrink-0 min-w-[44px] min-h-[44px] touch-manipulation pointer-events-auto relative z-10" style="display:none" aria-label="終止">
-                        <i data-lucide="square" class="w-4 h-4">■</i>
-                    </button>
-                    <button type="button" id="send-button" onclick="sendMessage()" class="bg-indigo-600 hover:bg-indigo-500 text-white p-2 rounded-xl transition flex items-center justify-center shrink-0 min-w-[44px] min-h-[44px] touch-manipulation pointer-events-auto relative z-10">
-                        <i data-lucide="arrow-up" class="w-4 h-4">↑</i>
-                    </button>
+        <!-- 下方面板：Terminal / Git / 測試 / Agent / 對話 -->
+        <div id="bottom-panel" class="h-1/3 bg-slate-900 border-t border-slate-800 flex flex-col flex-shrink-0 transform translate-y-full transition-transform duration-200">
+            <div class="flex border-b border-slate-800 px-3 py-1.5 bg-slate-900/80 flex-shrink-0 overflow-x-auto">
+                <button class="panel-tab active px-3 py-1 text-xs font-medium text-slate-200 border-b-2 border-indigo-500" onclick="switchPanelTab('terminal','terminal-tab')" id="tab-terminal">終端機</button>
+                <button class="panel-tab px-3 py-1 text-xs font-medium text-slate-400 hover:text-slate-200" onclick="switchPanelTab('git','git-tab')" id="tab-git">Git</button>
+                <button class="panel-tab px-3 py-1 text-xs font-medium text-slate-400 hover:text-slate-200" onclick="switchPanelTab('tests','tests-tab')" id="tab-tests">測試</button>
+                <button class="panel-tab px-3 py-1 text-xs font-medium text-slate-400 hover:text-slate-200" onclick="switchPanelTab('agent','agent-tab')" id="tab-agent">Agent</button>
+                <button class="panel-tab px-3 py-1 text-xs font-medium text-slate-400 hover:text-slate-200 ml-auto" onclick="switchPanelTab('chat','chat-tab')" id="tab-chat">對話</button>
+                <button id="togglePanelBtn" class="px-2 text-slate-400 hover:text-white" title="隱藏面板">
+                    <i data-lucide="chevron-up" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="flex-1 overflow-hidden relative">
+                <!-- 終端機 -->
+                <div id="panel-terminal" class="panel-view h-full p-3 overflow-hidden flex flex-col">
+                    <div class="flex-1 overflow-y-auto font-mono text-xs text-slate-300 bg-black p-2 rounded border border-slate-800" id="terminal-output"></div>
+                    <div class="mt-2 flex items-center gap-2">
+                        <span class="text-xs text-slate-500">$</span>
+                        <input id="terminal-input" type="text" class="flex-1 bg-transparent text-slate-100 outline-none" placeholder="輸入指令...">
+                    </div>
+                </div>
+                <!-- Git -->
+                <div id="panel-git" class="panel-view hidden h-full p-4 overflow-y-auto">
+                    <div class="mb-3 flex items-center gap-2">
+                        <i data-lucide="git-branch" class="w-4 h-4 text-slate-400"></i>
+                        <span id="git-branch-display" class="text-sm font-mono text-slate-300">-</span>
+                        <button onclick="refreshGit()" class="ml-auto p-1 hover:bg-slate-800 rounded text-slate-400" title="重新整理">
+                            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <div id="git-changes" class="space-y-2">
+                        <div class="text-xs text-slate-500">載入 Git 變更...</div>
+                    </div>
+                    <div class="mt-4 flex gap-2">
+                        <button onclick="gitDiff()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-white py-2 rounded text-xs">檢視 Diff</button>
+                    </div>
+                </div>
+                <!-- 測試 -->
+                <div id="panel-tests" class="panel-view hidden h-full p-4 overflow-y-auto">
+                    <div class="mb-3 flex items-center gap-2 justify-between">
+                        <i data-lucide="test-tube" class="w-4 h-4 text-slate-400"></i>
+                        <button onclick="runTests()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1 rounded text-xs">執行測試</button>
+                    </div>
+                    <div id="tests-output" class="space-y-2">
+                        <div class="text-xs text-slate-500">尚未執行測試</div>
+                    </div>
+                </div>
+                <!-- Agent -->
+                <div id="panel-agent" class="panel-view hidden h-full p-4 overflow-y-auto">
+                    <div class="mb-3 flex items-center gap-2 justify-between">
+                        <i data-lucide="cpu" class="w-4 h-4 text-slate-400"></i>
+                        <span class="text-sm font-medium text-slate-200">Agent 任務</span>
+                    </div>
+                    <div id="agent-output" class="space-y-2">
+                        <div class="text-xs text-slate-500">無 active 任務</div>
+                    </div>
+                </div>
+                <!-- 對話 -->
+                <div id="panel-chat" class="panel-view hidden h-full flex flex-col">
+                    <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4"></div>
+                    <div class="p-3 border-t border-slate-800 bg-slate-900/50 flex gap-2">
+                        <input id="chat-input" type="text" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm outline-none focus:border-indigo-500" placeholder="輸入訊息...">
+                        <button id="voice-btn" onclick="toggleVoiceDictation()" title="錄音後由 Core 轉成文字（不保存音訊）" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-xl text-sm">🎙</button>
+                        <button onclick="sendChat()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-xl text-sm">發送</button>
+                    </div>
                 </div>
             </div>
         </div>
-    </main>
+
+    </div>
 
     <script src="/app.js" defer></script>
 </body>

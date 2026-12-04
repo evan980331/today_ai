@@ -73,7 +73,10 @@ function makeDocument() {
         getElementById(id) {
             if (!doc.byId[id]) doc.byId[id] = makeElement('div', doc);
             return doc.byId[id];
-        }
+        },
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => true
     };
     return doc;
 }
@@ -108,7 +111,12 @@ function boot(fetchImpl, preseed = {}) {
     const store = { ...preseed };
     const sandbox = {
         document: doc,
-        window: {},
+        window: {
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            dispatchEvent: () => true,
+            lucide: { createIcons: () => {} }
+        },
         fetch: async (url, opts = {}) => {
             if (String(url).includes('/api/auth/me')) {
                 return makeResponse({ status: 401 });
@@ -130,9 +138,14 @@ function boot(fetchImpl, preseed = {}) {
         TextEncoder,
         setTimeout: (fn) => 0,
         clearTimeout: () => {},
-        console
+        console,
+        alert: () => {}
     };
     sandbox.window = sandbox;
+    sandbox.window.addEventListener = () => {};
+    sandbox.window.removeEventListener = () => {};
+    sandbox.window.dispatchEvent = () => true;
+    sandbox.window.alert = () => {};
     sandbox.globalThis = sandbox;
     vm.createContext(sandbox);
     vm.runInContext(APP_SRC, sandbox, { filename: 'app.js' });
@@ -318,7 +331,7 @@ describe('Spaces', () => {
     });
     it('S4 switch isolates messages per space', () => {
         const { win, doc } = boot(okFetch);
-        const messages = doc.getElementById('messages');
+        const messages = doc.getElementById('chat-messages');
         assert.equal(win.switchSpace('coding'), true);
         assert.equal(win.getActiveSpace().spaceId, 'coding');
         win.renderProposalCard({ proposalId: 'p1', status: 'pending', changes: [] });
@@ -351,7 +364,7 @@ describe('Spaces', () => {
         win.createAgentSpace();
         assert.ok(!allInnerHTML(doc).includes('onerror=alert'));
         assert.ok(!allInnerHTML(doc).includes('<script>alert'));
-        const list = doc.getElementById('space-list');
+        const list = doc.getElementById('workspace-list');
         assert.ok(list.textContent.includes('<img src=x onerror=alert(1)>'));
     });
     it('S7 legacy session migrates to General', () => {
@@ -392,12 +405,12 @@ describe('Single execution', () => {
             if (url.includes('/api/history')) return makeResponse({ status: 200, json: [] });
             return makeResponse({ status: 200, json: {} });
         });
-        doc.getElementById('user-input').value = 'first';
+        doc.getElementById('chat-input').value = 'first';
         const p1 = win.sendMessage();
         await new Promise((r) => setTimeout(r, 5));
         assert.ok(win.getActiveExecution());
         assert.equal(win.getActiveExecution().spaceId, 'general');
-        doc.getElementById('user-input').value = 'second';
+        doc.getElementById('chat-input').value = 'second';
         await win.sendMessage();
         const texts = doc.all.filter((el) => el.tag === 'div').map((el) => el._text);
         assert.ok(texts.some((t) => t.includes('General') && t.includes('正在執行')));
@@ -416,7 +429,7 @@ describe('Single execution', () => {
             if (url.includes('/api/history')) return makeResponse({ status: 200, json: [] });
             return makeResponse({ status: 200, json: {} });
         });
-        doc_get(win, 'user-input').value = 'work';
+        doc_get(win, 'chat-input').value = 'work';
         const p1 = win.sendMessage();
         await new Promise((r) => setTimeout(r, 5));
         const before = win.getActiveExecution();
@@ -442,7 +455,7 @@ describe('Single execution', () => {
             if (url.includes('/api/history')) return makeResponse({ status: 200, json: [] });
             return makeResponse({ status: 200, json: {} });
         });
-        doc.getElementById('user-input').value = 'work';
+        doc.getElementById('chat-input').value = 'work';
         const p1 = win.sendMessage();
         await new Promise((r) => setTimeout(r, 5));
         win.switchSpace('gmail');
@@ -462,10 +475,10 @@ describe('Single execution', () => {
             if (url.includes('/api/history')) return makeResponse({ status: 200, json: [] });
             return makeResponse({ status: 200, json: {} });
         });
-        doc.getElementById('user-input').value = 'one';
+        doc.getElementById('chat-input').value = 'one';
         await win.sendMessage();
         assert.equal(win.getActiveExecution(), null);
-        doc.getElementById('user-input').value = 'two';
+        doc.getElementById('chat-input').value = 'two';
         await win.sendMessage();
         assert.equal(win.getActiveExecution(), null);
         const texts = doc.all.filter((el) => el.tag === 'div').map((el) => el.textContent);
@@ -479,7 +492,7 @@ describe('Single execution', () => {
             if (url.includes('/api/history')) return makeResponse({ status: 200, json: [] });
             return makeResponse({ status: 200, json: {} });
         });
-        doc.getElementById('user-input').value = '**not bold**';
+        doc.getElementById('chat-input').value = '**not bold**';
         await win.sendMessage();
         const wrappers = doc.all.filter((el) => el.className && el.className.includes('justify-end'));
         assert.ok(wrappers.length >= 1);
@@ -501,7 +514,7 @@ describe('SSE routing', () => {
     it('R1 text.delta goes to execution space only', async () => {
         const { win, doc } = boot(routedFetch());
         const codingSession = win.getSpaceSession('coding');
-        doc.getElementById('user-input').value = 'go coding';
+        doc.getElementById('chat-input').value = 'go coding';
         win.switchSpace('coding');
         const p1 = streamsend(win, doc, [
             sseFrame('text.delta', { content: 'coding says hi', sessionId: codingSession }),
@@ -509,14 +522,14 @@ describe('SSE routing', () => {
         ], routedFetch());
         void p1;
         win.switchSpace('general');
-        const generalTexts = doc.getElementById('messages').textContent;
+        const generalTexts = doc.getElementById('chat-messages').textContent;
         assert.ok(!generalTexts.includes('coding says hi'));
         await p1;
         win.switchSpace('coding');
-        assert.ok(doc.getElementById('messages').textContent.includes('coding says hi'));
+        assert.ok(doc.getElementById('chat-messages').textContent.includes('coding says hi'));
     });
     async function streamsend(win, doc, frames, fetchImpl) {
-        doc.getElementById('user-input').value = 'x';
+        doc.getElementById('chat-input').value = 'x';
         const origFetch = win.fetch;
         const enc = new TextEncoder();
         win.fetch = async (url, opts) => {
@@ -540,7 +553,7 @@ describe('SSE routing', () => {
     it('R2 tool events route by session', async () => {
         const { win, doc } = boot(routedFetch());
         const codingSession = win.getSpaceSession('coding');
-        doc.getElementById('user-input').value = 'go';
+        doc.getElementById('chat-input').value = 'go';
         await streamsend(win, doc, [
             sseFrame('tool.started', { tool: 'code_context', callId: 'c1', sessionId: codingSession }),
             sseFrame('message.completed', { sessionId: codingSession })
@@ -551,7 +564,7 @@ describe('SSE routing', () => {
     it('R3 proposal routes to owning space, hidden elsewhere', async () => {
         const { win, doc } = boot(routedFetch());
         const codingSession = win.getSpaceSession('coding');
-        doc.getElementById('user-input').value = 'go';
+        doc.getElementById('chat-input').value = 'go';
         await streamsend(win, doc, [
             sseFrame('approval_required', { proposalId: 'pp1', sessionId: codingSession }),
             sseFrame('message.completed', { sessionId: codingSession })
@@ -560,34 +573,34 @@ describe('SSE routing', () => {
         assert.equal(win.proposalCards.get('pp1').spaceId, 'coding');
         // The execution ran in general, so its own user/fallback messages
         // stay visible there; only the card must be hidden.
-        const visible = doc.getElementById('messages').children.filter((c) => !c.removed);
+        const visible = doc.getElementById('chat-messages').children.filter((c) => !c.removed);
         assert.ok(!visible.some((c) => c.dataset && c.dataset.proposalId === 'pp1'));
         assert.ok(visible.some((c) => c.className && c.className.includes('justify-end')));
         win.switchSpace('coding');
-        const restored = doc.getElementById('messages').children.filter((c) => !c.removed);
+        const restored = doc.getElementById('chat-messages').children.filter((c) => !c.removed);
         assert.ok(restored.length > 0);
         assert.ok(restored.some((c) => c.dataset && c.dataset.proposalId === 'pp1'));
     });
     it('R4 completed renders markdown in the right space', async () => {
         const { win, doc } = boot(routedFetch());
-        doc.getElementById('user-input').value = 'go';
+        doc.getElementById('chat-input').value = 'go';
         await streamsend(win, doc, [
             sseFrame('text.delta', { content: '# Title here' }),
             sseFrame('message.completed', { sessionId: 'x' })
         ], routedFetch());
-        const h1 = walk(doc.getElementById('messages'), 'h1');
+        const h1 = walk(doc.getElementById('chat-messages'), 'h1');
         assert.equal(h1.length, 1);
         assert.equal(h1[0].textContent, 'Title here');
     });
     it('R5 error routes without crashing', async () => {
         const { win, doc } = boot(routedFetch());
-        doc.getElementById('user-input').value = 'go';
+        doc.getElementById('chat-input').value = 'go';
         await streamsend(win, doc, [sseFrame('error', { message: 'boom happened' })], routedFetch());
-        assert.ok(doc.getElementById('messages').textContent.includes('boom happened'));
+        assert.ok(doc.getElementById('chat-messages').textContent.includes('boom happened'));
     });
     it('R6 checkpoint events become activity', async () => {
         const { win, doc } = boot(routedFetch());
-        doc.getElementById('user-input').value = 'go';
+        doc.getElementById('chat-input').value = 'go';
         await streamsend(win, doc, [
             sseFrame('checkpoint_created', { checkpointId: 'checkpoint_abc', sessionId: 'SESS' }),
             sseFrame('checkpoint_completed', { checkpointId: 'checkpoint_abc', sessionId: 'SESS' }),
@@ -619,14 +632,14 @@ describe('P3 regression under Spaces', () => {
     it('P2 correction title survives space switch', () => {
         const { win, doc } = boot(okFetch);
         win.renderProposalCard({ proposalId: 'pc1', status: 'pending', changes: [], correctionAttempt: 3 });
-        assert.ok(doc.getElementById('messages').textContent.includes('修正 #3'));
+        assert.ok(doc.getElementById('chat-messages').textContent.includes('修正 #3'));
         win.switchSpace('gmail');
         win.switchSpace('general');
-        assert.ok(doc.getElementById('messages').textContent.includes('修正 #3'));
+        assert.ok(doc.getElementById('chat-messages').textContent.includes('修正 #3'));
     });
     it('P3 checkpoint events never crash without cards', async () => {
         const { win, doc } = boot(okFetch);
-        doc.getElementById('user-input').value = 'go';
+        doc.getElementById('chat-input').value = 'go';
         const enc = new TextEncoder();
         const frames = [
             sseFrame('checkpoint_waiting_approval', { checkpointId: 'c1' }),

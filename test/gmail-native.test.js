@@ -66,14 +66,14 @@ describe('P2-B metadata + registration', () => {
     });
     it('2 registerNativeTools gives calculator + gmail + calendar + github + filesystem tools, idempotent', () => {
         const r1 = registerNativeTools(toolRegistry);
-        assert.deepEqual(r1.registered.sort(), ['calculator', 'gmail.getMessage', 'gmail.listThreads', 'gmail.search', 'calendar.listCalendars', 'calendar.listEvents', 'calendar.getEvent', 'github.searchRepositories', 'github.getRepository', 'github.listIssues', 'github.listPullRequests', 'filesystem.read', 'filesystem.list', 'filesystem.write', 'filesystem.createDirectory'].sort());
+        assert.deepEqual(r1.registered.sort(), ['calculator', 'gmail.getMessage', 'gmail.listThreads', 'gmail.search', 'calendar.listCalendars', 'calendar.listEvents', 'calendar.getEvent', 'github.searchRepositories', 'github.getRepository', 'github.listIssues', 'github.listPullRequests', 'filesystem.read', 'filesystem.list', 'filesystem.write', 'filesystem.createDirectory', 'code_context', 'command_execute', 'test_runner', 'git_status', 'git_diff', 'git_log', 'git_branch', 'git_add', 'git_commit', 'change_propose', 'change_get', 'change_apply', 'change_reject'].sort());
         assert.deepEqual(NATIVE_TOOL_NAMES.sort(), r1.registered.sort());
-        for (const n of ['calculator', 'gmail.search', 'gmail.getMessage', 'gmail.listThreads', 'calendar.listCalendars', 'calendar.listEvents', 'calendar.getEvent', 'github.searchRepositories', 'github.getRepository', 'github.listIssues', 'github.listPullRequests', 'filesystem.read', 'filesystem.list', 'filesystem.write', 'filesystem.createDirectory']) {
+        for (const n of ['calculator', 'gmail.search', 'gmail.getMessage', 'gmail.listThreads', 'calendar.listCalendars', 'calendar.listEvents', 'calendar.getEvent', 'github.searchRepositories', 'github.getRepository', 'github.listIssues', 'github.listPullRequests', 'filesystem.read', 'filesystem.list', 'filesystem.write', 'filesystem.createDirectory', 'code_context', 'command_execute', 'test_runner', 'git_status', 'git_diff', 'git_log', 'git_branch', 'git_add', 'git_commit', 'change_propose', 'change_get', 'change_apply', 'change_reject']) {
             assert.ok(toolRegistry.has(n), n);
         }
         const r2 = registerNativeTools(toolRegistry);
         assert.deepEqual(r2.registered, []);
-        assert.equal(r2.skipped.length, 15);
+        assert.equal(r2.skipped.length, 28);
     });
 });
 

@@ -1,17 +1,28 @@
 {
-  "name": "today-ai-system",
+  "name": "project-comet",
   "version": "1.0.0",
-  "description": "Today AI Interface powered by OpenCode and MCP",
+  "description": "Project Comet — Stella local-first AI orchestrator (Discord gateway, Workers, SQLite)",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "build": "node scripts/build-check.js",
     "test": "node --test test/*.test.js",
-    "auth:setup": "node scripts/auth-setup.js"
+    "auth:setup": "node scripts/auth-setup.js",
+    "gateway": "node scripts/gateway-run.js",
+    "gateway:supervisor": "node scripts/gateway-supervisor.js",
+    "gateway:status": "node scripts/gateway-status.js",
+    "discord:register": "node scripts/discord-register-commands.js",
+    "p5-6:demo": "node scripts/p5-6-coding-demo.js",
+    "vsix": "node scripts/build-vsix.js",
+    "test:vscode": "node --test vscode-extension/test/*.test.js",
+    "ui:harness": "node scripts/serve-vscode-ui.js",
+    "gateway:admin": "node scripts/gateway-bind.js",
+    "calendar:auth": "node scripts/google-calendar-auth.js"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.1.0",
+    "better-sqlite3": "^13.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",

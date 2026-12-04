@@ -67,7 +67,8 @@ describe('P2-E metadata + registration', () => {
         const r1 = registerNativeTools(toolRegistry);
         assert.ok(r1.registered.includes('filesystem.read'));
         assert.ok(r1.registered.includes('filesystem.list'));
-        assert.equal(toolRegistry.list().length, 15);
+        assert.ok(r1.registered.includes('code_context'));
+        assert.equal(toolRegistry.list().length, 28);
         const r2 = registerNativeTools(toolRegistry);
         assert.deepEqual(r2.registered, []);
     });

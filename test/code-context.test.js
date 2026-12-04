@@ -285,7 +285,7 @@ describe('P3-2 tool contract + P2 regression', () => {
     });
     it('24 existing P2 behavior intact (calculator + registry size)', async () => {
         registerNativeTools(toolRegistry);
-        assert.equal(toolRegistry.list().length, 16);
+        assert.equal(toolRegistry.list().length, 28);
         assert.equal((await toolRegistry.execute('calculator', '1 + 1')).result, '2');
     });
 });

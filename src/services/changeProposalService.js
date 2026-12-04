@@ -299,6 +299,20 @@ async function get({ proposalId = null, owner = null, sessionId = null, signal =
     return publicCopy(rec);
 }
 
+/** Owner-scoped listing for the IDE review queue (in-memory TTL store). */
+function listProposals({ owner = null, status = null, limit = 50 } = {}) {
+    const who = checkOwner(owner);
+    const wanted = status === null || status === undefined ? null : String(status);
+    const rows = [];
+    for (const rec of proposals.values()) {
+        if (rec.owner !== who) continue;
+        if (wanted && rec.status !== wanted) continue;
+        rows.push(publicCopy(rec));
+    }
+    rows.sort((a, b) => b.createdAt - a.createdAt);
+    return rows.slice(0, Math.min(Math.max(Number(limit) || 50, 1), 200));
+}
+
 async function rejectProposal({ proposalId = null, owner = null, sessionId = null, signal = null } = {}) {
     checkAborted(signal);
     const rec = loadProposal(proposalId, owner, sessionId === undefined ? null : sessionId);
@@ -416,5 +430,6 @@ module.exports = {
     MAX_DIFF_SIZE,
     STATUSES,
     _clearForTests,
-    _storeSizeForTests
+    _storeSizeForTests,
+    listProposals
 };

@@ -31,7 +31,7 @@ describe('Vercel api entrypoint', () => {
         assert.equal(res.status, 200);
         assert.ok((res.headers.get('content-type') || '').includes('text/html'));
         const body = await res.text();
-        assert.ok(body.includes('Today AI'), 'index should render the app shell');
+        assert.ok(body.includes('Project Comet'), 'index should render the app shell');
     });
 
     it('GET /favicon.ico is 404, never 500', async () => {

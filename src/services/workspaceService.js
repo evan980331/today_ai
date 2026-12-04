@@ -35,6 +35,7 @@ function sharedMemoryStore() {
 }
 
 function resetSharedMemoryForTests() {
+    require('../db/sqliteDb').resetTestDatabase();
     sharedMemory = null;
 }
 
@@ -79,17 +80,30 @@ function checkStatus(status) {
     return status;
 }
 
+function checkName(name) {
+    if (name === undefined || name === null) return null;
+    if (typeof name !== 'string' || !name.trim() || name.length > 128) {
+        throw wsError(400, 'WORKSPACE_INVALID', 'name must be a non-empty string of at most 128 characters');
+    }
+    return name.trim();
+}
+
+const { SqliteWorkspaceStore } = require('./sqliteStorageAdapters');
+
 class WorkspaceService {
     constructor(store) {
         this.store = store || sharedMemoryStore();
     }
+    // P1.5: SQLite persists workspace metadata; the filesystem directory stays
+    // where WorkspaceService derives it. No memory fallback in production.
     static default() {
-        return new WorkspaceService(db.getSql() ? new DbWorkspaceStore() : sharedMemoryStore());
+        return new WorkspaceService(new SqliteWorkspaceStore());
     }
-    async create({ sessionId, owner, repository = null } = {}) {
+    async create({ sessionId, owner, repository = null, name = null } = {}) {
         validateSessionId(sessionId);
         const who = checkOwner(owner);
         const repo = checkRepository(repository);
+        const displayName = checkName(name);
         // Idempotent per active session workspace: at most one active
         // workspace per (sessionId, owner); repeats return the existing one.
         const existing = await this.store.getActiveBySession(sessionId, who);
@@ -100,7 +114,8 @@ class WorkspaceService {
         const rootPath = getWorkspacePath(workspaceId);
         await fs.promises.mkdir(rootPath, { recursive: true });
         const created = await this.store.create({
-            workspaceId, sessionId, owner: who, repository: repo, rootPath, status: 'active'
+            workspaceId, sessionId, owner: who, repository: repo, rootPath, status: 'active',
+            ...(displayName ? { name: displayName } : {})
         });
         if (!created) throw wsError(409, 'WORKSPACE_CONFLICT', 'workspace id collision, retry creation');
         return this._public(created);
@@ -122,6 +137,11 @@ class WorkspaceService {
         const row = await this.store.getActiveBySession(sessionId, who);
         if (!row) throw wsError(404, 'WORKSPACE_NOT_FOUND', 'no active workspace for session');
         return this._public(row);
+    }
+    async listByOwner(owner) {
+        const who = checkOwner(owner);
+        const rows = await this.store.listByOwner(who);
+        return rows.map((r) => this._public(r));
     }
     async update(workspaceId, owner, patch = {}) {
         if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) {
@@ -154,6 +174,7 @@ class WorkspaceService {
     _public(row) {
         return {
             workspaceId: row.workspaceId,
+            name: row.name === undefined ? row.workspaceId : row.name,
             sessionId: row.sessionId,
             owner: row.owner,
             repository: row.repository === undefined ? null : row.repository,

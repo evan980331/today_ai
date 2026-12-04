@@ -134,6 +134,7 @@ async function executeStep(step, task, opts, state) {
             taskId: task.id || null,
             sessionId: task.sessionId || null,
             owner: task.owner || null,
+            workerId: task.workerId || (task.worker && task.worker.workerId) || (task.metadata && task.metadata.workerId) || null,
             signal: opts.signal || null,
             timeoutMs: opts.timeoutMs || null,
             logger: opts.logger || null,

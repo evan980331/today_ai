@@ -3,6 +3,7 @@
 // execFile with argument arrays — user input is NEVER interpolated into a
 // shell command. Repository URLs are validated (https or ssh-like only).
 const { execFile } = require('child_process');
+const path = require('path');
 const { resolveInWorkspace, getWorkspacePath } = require('./workspace');
 
 // https://host/owner/repo(.git) | git@host:owner/repo(.git)
@@ -50,6 +51,23 @@ async function cloneRepository(url, workspaceId, { branch = null, timeoutMs } = 
     if (branch) args.push('--branch', validateRef(branch, 'branch'));
     args.push(url, '.');
     return runGit(args, dir, { timeoutMs });
+}
+
+// Clone a LOCAL checkout into an isolated destination. The source may live
+// outside the workspace, so it cannot pass through commandPolicy's
+// workspace-contained args; this helper keeps the same fixed-argv boundary and
+// the caller must validate both absolute paths. `--` terminates option parsing.
+async function cloneLocalRepository(sourcePath, targetPath, { branch = null, timeoutMs = 300000 } = {}) {
+    if (typeof sourcePath !== 'string' || !path.isAbsolute(sourcePath)) {
+        throw Object.assign(new Error('sourcePath must be an absolute path'), { status: 400 });
+    }
+    if (typeof targetPath !== 'string' || !path.isAbsolute(targetPath)) {
+        throw Object.assign(new Error('targetPath must be an absolute path'), { status: 400 });
+    }
+    const args = ['clone', '--no-hardlinks'];
+    if (branch) args.push('--branch', validateRef(branch, 'branch'));
+    args.push('--', sourcePath, targetPath);
+    return runGit(args, path.dirname(targetPath), { timeoutMs });
 }
 
 async function fetchRepository(workspaceId, { remote = 'origin', timeoutMs } = {}) {
@@ -113,6 +131,7 @@ module.exports = {
     validateRepoUrl,
     validateRef,
     cloneRepository,
+    cloneLocalRepository,
     fetchRepository,
     createBranch,
     getStatus,

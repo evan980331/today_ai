@@ -5,6 +5,7 @@ const { saveLog, createAgentSession, updateAgentSessionStatus } = require('../db
 const { validateSessionId } = require('../services/session');
 const { tryAcquire, release } = require('../services/executionLock');
 const orchestrator = require('../services/agentOrchestrator');
+const { EntryDispatch } = require('../services/entry/entryDispatchService');
 const { DEFAULT_TIMEOUT_MS } = require('../services/opencodeRuntime');
 
 const router = express.Router();
@@ -14,7 +15,7 @@ function sendError(res, status, error, details, sessionId) {
 }
 
 router.post('/chat', chatLimiter, async (req, res) => {
-    let { prompt, sessionId } = req.body || {};
+    let { prompt, sessionId, workspaceId } = req.body || {};
 
     if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
         return sendError(res, 400, 'Prompt is required and must be non-empty string');
@@ -59,25 +60,51 @@ router.post('/chat', chatLimiter, async (req, res) => {
         await createAgentSession({ id: agentSessionId, owner, workspaceId: sessionId }).catch(() => {});
         await updateAgentSessionStatus(agentSessionId, 'running').catch(() => {});
 
-        // Execution goes through the agent orchestrator (task + runtime
-        // selection); the route knows nothing about OpenCode specifics.
-        // Response contract unchanged: { result, mcpTools, sessionId }.
-        const task = orchestrator.createTask({
-            prompt,
-            sessionId,
-            owner,
-            runtime: 'opencode'
-        });
-        const runRes = await orchestrator.runTask(task.id, {
-            timeoutMs: DEFAULT_TIMEOUT_MS
-        });
+        // P4.1 unified entry: `off` keeps the legacy agent path byte for byte,
+        // `shadow` only compares routing, and `on` runs the prompt as a Task
+        // through Orchestrator → Worker/Model → TaskExecutionEngine.
+        const entry = (req.app && req.app.get && req.app.get('entryDispatch')) || EntryDispatch.default();
+        let decision = { path: 'legacy', mode: 'off' };
+        try {
+            decision = await entry.dispatchChat({
+                ownerId: owner,
+                prompt,
+                sessionId,
+                workspaceId: typeof workspaceId === 'string' && workspaceId ? workspaceId : null
+            });
+        } catch (entryError) {
+            // Only an entry explicitly switched on may fail the request; a shadow
+            // comparison or the default off path must never break chat.
+            if (entry.modeFor('chat') === 'on') throw entryError;
+        }
         if (responded) return;
-        const result = typeof runRes === 'string' ? runRes : runRes.result;
-        const mcpTools = typeof runRes === 'string' ? [] : (Array.isArray(runRes.mcpTools) ? runRes.mcpTools : []);
+
+        let result;
+        let mcpTools;
+        if (decision.path === 'engine') {
+            result = decision.result;
+            mcpTools = Array.isArray(decision.mcpTools) ? decision.mcpTools : [];
+        } else {
+            // Execution goes through the agent orchestrator (task + runtime
+            // selection); the route knows nothing about OpenCode specifics.
+            // Response contract unchanged: { result, mcpTools, sessionId }.
+            const task = orchestrator.createTask({
+                prompt,
+                sessionId,
+                owner,
+                runtime: 'opencode'
+            });
+            const runRes = await orchestrator.runTask(task.id, {
+                timeoutMs: DEFAULT_TIMEOUT_MS
+            });
+            if (responded) return;
+            result = typeof runRes === 'string' ? runRes : runRes.result;
+            mcpTools = typeof runRes === 'string' ? [] : (Array.isArray(runRes.mcpTools) ? runRes.mcpTools : []);
+        }
         const latencyMs = Date.now() - start;
         await saveLog({ sessionId, role: 'ai', content: result, prompt, mcpTools, latencyMs }).catch(()=>{});
         await updateAgentSessionStatus(agentSessionId, 'completed').catch(() => {});
-        safeJson(200, { result, mcpTools, sessionId });
+        safeJson(200, { result, mcpTools, sessionId, entryPath: decision.path, entryMode: decision.mode || 'off' });
     } catch (err) {
         if (responded) return;
         const isTimeout = err.code === 'TIMEOUT';

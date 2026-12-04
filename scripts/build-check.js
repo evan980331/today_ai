@@ -43,7 +43,13 @@ const SPAWN_ALLOWED = [
     'src/services/agentClient.js',
     'src/services/git.js',
     // P3-3: allowlisted executable spawns (never shell strings) live here.
-    'src/services/commandService.js'
+    'src/services/commandService.js',
+    // P8: MCP stdio transport is a narrow spawn boundary (argv only, shell:false,
+    // minimal env, bounded I/O). No route/frontend may spawn directly.
+    'src/services/mcp/transports/stdioTransport.js',
+    // P9: ACP stdio runtime is the same narrow boundary — allowlisted argv,
+    // shell:false, minimal env, bounded NDJSON, own process tree only.
+    'src/services/acp/acpClient.js'
 ].map((p) => path.join(ROOT, p));
 const spawnRe = /(^|[^A-Za-z0-9_.])(spawn|execFile|exec)\s*\(/;
 for (const file of listJs(path.join(ROOT, 'src'))) {

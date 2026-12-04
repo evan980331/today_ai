@@ -1,5 +1,7 @@
 # Agent Worker Prototype (P0.5, single-host)
 
+> Custom Worker 平台（Gems 式設定、共用 Runtime）是長期規劃，尚未實作：[`docs/strategy/today-ai-long-term-plan.md`](strategy/today-ai-long-term-plan.md) §5。本檔描述的是 OpenCode 行程隔離 Worker。
+
 > One active execution = one isolated workspace + one dedicated OpenCode
 > Server. No shared-server multi-tenancy: verified on opencode 1.18.30 that
 > `POST /session` ignores `directory`, and `serve --port 0` is ignored

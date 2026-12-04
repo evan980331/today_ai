@@ -129,16 +129,18 @@ describe('P2-F permission boundary', () => {
     it('15 unknown tool still TOOL_NOT_FOUND (before permission)', async () => {
         await assert.rejects(() => toolRegistry.execute('nope.missing', null, APPROVED), (e) => e.code === 'TOOL_NOT_FOUND');
     });
-    it('16 production 15 tools keep needsApproval=false except write tools', () => {
+    it('21 production 28 tools: write/command/test/git/apply tools need approval', () => {
         toolRegistry._clearForTests();
         const r = registerNativeTools(toolRegistry);
-        assert.equal(r.registered.length, 15);
+        assert.equal(r.registered.length, 28);
+        const needsApproval = new Set([
+            'filesystem.write', 'filesystem.createDirectory',
+            'command_execute', 'test_runner',
+            'git_add', 'git_commit',
+            'change_apply'
+        ]);
         for (const t of toolRegistry.list()) {
-            if (t.name === 'filesystem.write' || t.name === 'filesystem.createDirectory') {
-                assert.equal(t.needsApproval, true, t.name);
-            } else {
-                assert.equal(t.needsApproval, false, t.name);
-            }
+            assert.equal(t.needsApproval, needsApproval.has(t.name), t.name);
         }
     });
     it('permission errors carry no input or paths', async () => {

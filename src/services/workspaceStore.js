@@ -23,6 +23,7 @@ function normalize(row) {
     if (!row) return null;
     return {
         workspaceId: row.workspaceId || row.id,
+        name: row.name === undefined ? (row.workspaceId || row.id) : row.name,
         sessionId: row.sessionId,
         owner: row.owner,
         repository: row.repository === undefined ? null : row.repository,
@@ -42,6 +43,7 @@ class MemoryWorkspaceStore {
         const now = new Date().toISOString();
         const row = {
             workspaceId: record.workspaceId,
+            name: record.name || record.workspaceId,
             sessionId: record.sessionId,
             owner: record.owner,
             repository: record.repository === undefined ? null : record.repository,
@@ -64,6 +66,14 @@ class MemoryWorkspaceStore {
             if (!best || row.updatedAt >= best.updatedAt) best = row;
         }
         return best ? { ...best } : null;
+    }
+    async listByOwner(owner) {
+        const out = [];
+        for (const row of this.rows.values()) {
+            if (row.owner === owner) out.push({ ...row });
+        }
+        out.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        return out;
     }
     async update(id, patch) {
         const row = this.rows.get(id);
@@ -94,6 +104,10 @@ class DbWorkspaceStore {
     }
     async getActiveBySession(sessionId, owner) {
         return normalize(await db.getActiveWorkspaceBySession(sessionId, owner));
+    }
+    async listByOwner(owner) {
+        const rows = await db.getWorkspacesByOwner(owner);
+        return (rows || []).map(normalize);
     }
     async update(id, patch) {
         return normalize(await db.updateWorkspaceRow(id, patch));

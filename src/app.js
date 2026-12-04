@@ -12,18 +12,40 @@ const chatRouter = require('./routes/chat');
 const streamRouter = require('./routes/stream');
 const sessionsRouter = require('./routes/sessions');
 const workspacesRouter = require('./routes/workspaces');
+const filesystemRouter = require('./routes/filesystem');
+const gitRouter = require('./routes/git');
+const commandRouter = require('./routes/command');
+const testRouter = require('./routes/test');
 const changeProposalsRouter = require('./routes/changeProposals');
 const checkpointsRouter = require('./routes/checkpoints');
 const tasksRouter = require('./routes/tasks');
+const codingRouter = require('./routes/coding');
+const taskControlRouter = require('./routes/taskControl'); // P5.9 pause/resume/cancel
+const stellaRouter = require('./routes/stella'); // P5.9 Stella Chat
 const plansRouter = require('./routes/plans');
 const memoriesRouter = require('./routes/memories');
+const projectMemoryRouter = require('./routes/memory'); // P3 SQLite project memory
+const workerRegistryRouter = require('./routes/workerRegistry'); // P4 registry + orchestrator (separate from worker-host API)
 const memoryRetrievalRouter = require('./routes/memoryRetrieval');
 const memoryConsolidationRouter = require('./routes/memoryConsolidation');
 const preferencesRouter = require('./routes/preferences');
 const habitsRouter = require('./routes/habits');
 const profilesRouter = require('./routes/profiles');
+const personalizationRouter = require('./routes/personalization');
 const { authMiddleware, loginHandler, logoutHandler, meHandler } = require('./middleware/auth');
 const { loginLimiter } = require('./middleware/rateLimit');
+const lineRouter = require('./routes/line'); // LINE Bridge v1 (mounted before auth + body parsers)
+const { createDiscordRouter } = require('./routes/discord'); // P5 Discord gateway (raw-body signature verification)
+const { createGatewayAdminRouter } = require('./routes/gateway');
+const { createGatewayArtifactRouter } = require('./routes/gatewayArtifacts');
+const knowledgeRouter = require('./routes/knowledge'); // P6 Knowledge Base
+const { createSyncRouter } = require('./routes/sync'); // P7 Neon sync / backup
+const { createMcpRouter } = require('./routes/mcp'); // P8 MCP & Integration Platform
+const { createWorkerEventsRouter } = require('./routes/workerEvents'); // P9 canonical event stream
+const { createP9WorkersRouter } = require('./routes/p9Workers'); // P9 drivers/health/approvals
+const { createVoiceRouter } = require('./routes/voice'); // P9 voice gateway
+const { createReposRouter } = require('./routes/repos'); // P9 repo bootstrap + config
+const { createExtensionsRouter } = require('./routes/extensions'); // P9 compatibility + package verification
 
 validateEnv();
 
@@ -58,6 +80,17 @@ if (isProd) {
     app.use(cors());
 }
 
+// LINE Bridge v1 webhook + Connector transport: mounted before the global
+// body parsers so the webhook handler can read the RAW request body for
+// x-line-signature verification. Connector routes parse JSON themselves.
+app.use('/api/line', lineRouter);
+app.use('/api/discord', createDiscordRouter());
+app.use('/api/gateway/artifacts', createGatewayArtifactRouter());
+
+// P6: knowledge text imports may carry a bounded document body (2 MiB cap in
+// the service). The larger parser is scoped to /api/knowledge only; every other
+// route keeps the 100kb limit.
+app.use('/api/knowledge', express.json({ limit: '3mb' }));
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 app.use(cookieParser());
@@ -84,16 +117,35 @@ app.use('/api', chatRouter);
 app.use('/api', streamRouter);
 app.use('/api', sessionsRouter);
 app.use('/api', workspacesRouter);
+app.use('/api', filesystemRouter);
+app.use('/api', gitRouter);
+app.use('/api', commandRouter);
+app.use('/api', testRouter);
 app.use('/api', changeProposalsRouter);
 app.use('/api', checkpointsRouter);
+app.use('/api', codingRouter);
+app.use('/api', taskControlRouter);
+app.use('/api', stellaRouter);
 app.use('/api', tasksRouter);
 app.use('/api', plansRouter);
 app.use('/api', memoriesRouter);
+app.use('/api', projectMemoryRouter);
+app.use('/api/orchestrator', workerRegistryRouter);
 app.use('/api', memoryRetrievalRouter);
 app.use('/api', memoryConsolidationRouter);
 app.use('/api', preferencesRouter);
 app.use('/api', habitsRouter);
 app.use('/api', profilesRouter);
+app.use('/api', personalizationRouter);
+app.use('/api', knowledgeRouter);
+app.use('/api', createSyncRouter());
+app.use('/api', createMcpRouter());
+app.use('/api', createVoiceRouter());
+app.use('/api', createReposRouter());
+app.use('/api', createExtensionsRouter());
+app.use('/api/orchestrator', createWorkerEventsRouter());
+app.use('/api/orchestrator', createP9WorkersRouter());
+app.use('/api', createGatewayAdminRouter());
 
 // Consistent error handler
 // eslint-disable-next-line no-unused-vars
