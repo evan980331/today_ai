@@ -365,14 +365,26 @@
 ---
 
 ### P10 — 受控電腦操作（Computer Use & Desktop Automation）
-- **主要目標**：整合 Playwright MCP 受控瀏覽器操作、隔離 VM 工作站研究、Windows Host Control（最高層級明確 Opt-in）。
-- **前置條件**：P4 工具權限與 P8 MCP 治理完全就緒；Computer Use 只能是 Tool（`computer.use`），不是模型來源。
-- **驗收條件（DoD）**：瀏覽器操作僅限授權白名單網址；桌面操作具備實體緊急中止（Kill Switch）熱鍵；每次 session 有逐步授權、逾時與人工接管；不得代操需登入的第三方服務以繞過 API／條款。
-- **保留擴充**：與 VS Code Extension 的整合只透過 Core API，不讓 Extension 直接控制桌面。
+- **狀態（2026-12-05）**：實作＋實機驗收完成（migration 015、67／67 專項測試、Extension 1.0.0）；Playwright 9／9、Windows UIA／真實輸入 12／12、Session Sandbox 8／8；真人 VS Code／核准屬 NOT TESTED。
+- **主要目標**：以可插拔 Driver（browser／desktop）執行結構化 action，權限完全沿用 P8／P9，且可暫停、恢復、取消與緊急中止。
+- **實作範圍**：Computer Driver Registry（fake／Playwright optional／Windows PowerShell opt-in）、嚴格 Action Schema、結構化 Planner、Session／Checkpoint／Crash Recovery、Permission Guard（fingerprint 綁定、單次核准）、Kill Switch、Domain／路徑 allow-list、Canonical `computer.*` 事件、受控 Artifact 目錄、`computer_use` runtime 與 `/api/computer/*`、VS Code「Computer」分頁。
+- **不包含**：LLM planner、CAPTCHA／MFA 繞過、driver sandbox／隔離 VM、macOS／Linux desktop adapter、任意程式或 JS 執行。
+- **驗收條件（DoD）**：瀏覽器操作僅限 session allow-list 網域；桌面輸入預設關閉且需雙重 opt-in；每個 write／high action 需綁定精確內容的單次核准；Kill Switch（全域＋per-owner）可停止；timeout／retry／checkpoint 與 crash recovery 可預期；artifact 路徑不可逃逸。
+- **文件**：[`docs/strategy/p10-computer-use.md`](p10-computer-use.md)、[`docs/p10-computer-use.md`](../p10-computer-use.md)。
 
 ---
 
-### P11 — 自主 Agent（Autonomous Agent）
+### P11 — Cloud App Usage Monitoring（2026-12-05）
+- **狀態**：實作完成（migration 016、P11 專項 5 suites、Extension 1.0.0「Usage」分頁）；三個 App 皆**尚未取得真實用量**，Provider 目前回 `unavailable`。
+- **主要目標**：在不使用非官方 API、不讀取登入資料的前提下，統一呈現 Claude Code、Antigravity、Freebuff 的週／日／5 小時額度、模型分類、重置時間與七天歷史。
+- **實作範圍**：Provider Registry／Collector／Normalizer／Snapshot／History Repository／Reset Schedule；獨立 provider（`claude_code`／`antigravity`／`freebuff`，另有 fake 與 Computer Use 唯讀）；`/api/usage/*`；Extension「Usage」分頁。
+- **不包含**：自動登入 App、非官方 API、購買／付款／訂閱、跨單位相加、估算未取得的數字。
+- **驗收條件（DoD）**：不同 App／模型／單位／週期分開記錄；缺資料標記 `unavailable`；7 天保留；refresh 無副作用；usage provider 不直接碰 SQLite。
+- **文件**：[`docs/p11-usage-monitoring.md`](../p11-usage-monitoring.md)。
+
+---
+
+### P12 — 自主 Agent（Autonomous Agent）
 - **主要目標**：在既有 Task／Session／Checkpoint／Memory／Knowledge／Worker 平台上，支援長期目標、排程、分解與自我評估。
 - **前置條件**：P2 執行引擎、P3 Context、P4 路由、P7 同步備份、P8 工具治理皆完成。
 - **實作範圍**：目標佇列與排程、Task 自動分解與優先級、失敗後的策略調整、成本／Token／時間預算、停滯偵測、人工檢查點與緊急停止、完整審計。
@@ -381,4 +393,6 @@
 
 ---
 
+> **Roadmap 變更（2026-12-05）**：P11 保留給 Cloud App Usage Monitoring（migration 016）；原「P11 Autonomous Agent」順延為 P12，尚未實作。
+>
 > **Roadmap 變更（2026-12-02）**：原 P8 Computer Use 順延為 P10；新增 P8 MCP & Integration Platform、P9 Repository & Extension Ecosystem、P11 Autonomous Agent。舊文件（如 `p5-8-provider-computer-use-research.md`）中的「P8」指 Computer Use，以本節為最新順序。

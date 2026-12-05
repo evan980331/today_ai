@@ -691,3 +691,48 @@ pass 1605, fail 47, cancelled 21, skipped 2
 | 產物 | VSIX `vscode-extension/dist/project-comet-stella-0.7.1.vsix`（62,734 bytes）；Extension 版本紀錄見 `vscode-extension/CHANGELOG.md`。 |
 | NOT TESTED | 真實 ACP CLI（Claude／Codex／Gemini／cursor-agent）、真實 Typeless 金鑰與網路、真人麥克風、真人 VS Code 點擊、Windows 全域熱鍵、正式 DB migration 014、跨任意應用的語音插入。 |
 | 邊界 | 未 commit／push；未連正式 Core／Notion／GitHub／LINE；未啟動 Ollama／真實模型；未修改 `.env`。 |
+
+## P10 — Computer Use Platform（2026-12-04）
+
+| 項目 | 結果 |
+|---|---|
+| Migration | `015_p10_computer_use.sql`（version 15，additive）：`computer_sessions`／`computer_actions`／`computer_checkpoints`／`computer_artifacts`／`computer_kill_switches`；既有 P0–P9 表未改。temp DB 130 個測試檔全部可升級；既有 migration 斷言由 14 更新為 15。正式 `data/todayai_local.db` **未套用**。 |
+| Driver Layer | `ComputerDriverRegistry`（browser／desktop、duplicate 拒絕、health、每 session `instanceFor`）；Fake browser／desktop（可注入 timeout／crash／延遲）；Playwright adapter lazy optional（未安裝回 `playwright_not_installed`，不下載瀏覽器）；Windows adapter 需 `allowRealInput` + `consentToken`，否則 `COMPUTER_REAL_INPUT_DISABLED`。 |
+| Action Schema | 21 種 action（browser 13、desktop 8）；未知 action／欄位拒絕、長度與座標上限、http(s) 且不得含帳密；risk 分類 read／write／high，命中付款、發布、送出、登入、下載／上傳等字樣即升級 high；`expect` 驗證。 |
+| 權限 | 全部經 P9 `PermissionBroker`（`computer_use` + Worker `toolPermissions`），read 自動、write／high 建 pending；核准綁定 `sha256(driver\|type\|target\|args\|scope)`，`consumed_at` SQL CAS 單次使用；expired／mismatch／replay 一律拒絕；Kill Switch（全域環境變數＋per-owner）；domain allow-list 預設拒絕；uploads／downloads 路徑限制。 |
+| Session | created→running→paused／awaiting_approval→completed／failed／cancelled；pause／resume／cancel、有限步數（40，上限 200）、timeout 15s、retry ≤2、checkpoint、crash recovery（`COMPUTER_STATE_LOST` 不可續跑）。 |
+| 事件 | Canonical Event Stream 新增 14 種 `computer.session.*`／`computer.action.*`；沿用 redaction／16 KiB／seq／replay／subscriber 上限；screenshot 只記 artifact 引用。 |
+| Artifact | 受控目錄、產生檔名、`wx` 不覆寫、realpath symlink 檢查、8 MiB、png/jpg/webp/pdf/txt/json/csv；`GET /artifacts` 預設只回中繼資料。 |
+| Comet 整合 | `computer_use` 加入 Worker `BUILTINS`；`WorkerOrchestrator` RuntimeRegistry 註冊 `computer_use`；`task.metadata.computerPlan` 派遣；未新增 dispatcher／Task 狀態權威。 |
+| API | `/api/computer/drivers`、`sessions`（CRUD 子集＋start／pause／resume／cancel／recover）、`actions/:id/approve\|deny`、`artifacts/:id`、`kill-switch`；全部 owner-scoped、沿用既有 auth 與錯誤格式。 |
+| Extension 0.8.0 | 新增「Computer」分頁（Kill Switch、driver health、session 清單、待核准、action 時間軸、artifact 預覽、安全警告）；`computer/*` message allowlist；核准／Kill Switch 需 modal；非圖片 artifact 不下載到 webview。 |
+| 測試 | P10 **51／51**；P8＋P9 **71／71**；核心回歸（P1.5／P2／P3／P4／P5.18）**275／275**；Extension **71／71**；`npm run build` → `build-check OK`。 |
+| 產物 | VSIX `vscode-extension/dist/project-comet-stella-0.8.0.vsix`（68,025 bytes）；Extension CHANGELOG 0.8.0。 |
+| NOT TESTED | 真實 Playwright 瀏覽器與 Chromium 下載、真實 Windows 滑鼠／鍵盤／視窗／截圖、真人 VS Code 安裝與點擊、真人核准操作、真實 LLM planner、隔離 VM／sandbox、macOS／Linux desktop adapter、正式 DB migration 015。 |
+| 邊界 | 未修改 `.env`、未輸出 secrets、未啟動 LLM／Ollama／LINE、未操作外部帳號、未對正式 DB 套 migration、未 commit／push；未驅動真實滑鼠鍵盤。 |
+
+## P10 — 實機驗收補強（2026-12-05）
+
+| 項目 | 結果 |
+|---|---|
+| Playwright | `playwright@1.65.2`＋`chromium-1255`（`npm install --no-save`，`package.json` 未改）；`COMET_P10_LIVE=1 node --test test/p10-playwright-live.test.js` → **9／9 pass**：navigation、locator（selector／role／text）、click、type、select、scroll、screenshot、tabs、download／upload 路徑限制、timeout、crash、session cleanup／無殘留程序；fixture 為本機 `test/fixtures/p10-site`。 |
+| Windows Desktop | `scripts/computer-use-win.ps1` 改為 UIA＋Win32：list_windows／focus／screenshot／mouse move・click・drag／type／key／scroll／uia_tree／uia_find／uia_invoke／uia_set_value／focus guard；per-monitor DPI aware；legacy provider 以 className 定位，`WM_SETTEXT` 寫入、`BM_CLICK` 觸發；`windowTitle` 必填、焦點不符即拒絕。`node scripts/p10-win-live-check.js` → **12／12 true**（含 readBack、真實滑鼠 click、真實 key／type、screenshot）。 |
+| Sandbox | `sessionSandbox.js`：併發 3／owner、單 session 200 步（plan 預設 40）、15 分鐘 deadline、32 MiB artifact／session、per-session 暫存與 artifact 子目錄、`sweepStale`、結束清理；API `sandbox` 視圖明示 `osSandbox:false`。無 OS cgroup／VM。 |
+| 測試 | `node --test test/p10-*.test.js` → **67／67**（新增 `p10-sandbox` 8、`p10-uia` 8）；Playwright live 9／9；Windows live 12／12；P8＋P9 71／71；核心 275／275；Extension 76／76；`npm run build` → `build-check OK`。 |
+| Extension | 1.0.0「Computer」分頁沿用 0.8.0 功能，另新增獨立「Usage」分頁（P11）。VSIX `project-comet-stella-1.0.0.vsix`。 |
+| NOT TESTED | 真實第三方網站（只用本機 fixture）、真人 VS Code 安裝點擊、真人核准、LLM planner、跨 session／多螢幕混合 DPI、macOS／Linux desktop、OS 層 sandbox／VM、正式 DB migration 015／016。 |
+
+## P11 — Cloud App Usage Monitoring（2026-12-05）
+
+| 項目 | 結果 |
+|---|---|
+| Migration | `016_p11_usage_monitoring.sql`（version 16，additive）：`usage_providers`／`usage_snapshots`／`usage_daily_aggregates`／`usage_reset_events`／`usage_model_records`／`usage_collector_health`；既有表未改；P8／P9／備份／記憶體 version 斷言由 15 更新為 16。正式 DB **未套用**。 |
+| 資料來源 | 三個 App 均無官方文件化的本機用量 API／export；Provider 只讀 `data/usage-imports/<provider>.json`（`manual_import`）。不讀 Cookie／Token／登入資料，不呼叫非官方 API，不做購買／付款／帳戶修改。 |
+| Provider | `claude_code`（weekly＋five_hour 分開）、`antigravity`（weekly＋模型分類）、`freebuff`（daily＋每模型，catalog 標示 `verified:false`）、`fake`（測試）、`computer_use_readonly`（僅接受 `sourceType:computer_use`）。缺檔 `unavailable`、shape 錯誤 `error`。 |
+| Normalizer／Collector | 白名單欄位、單位／週期不合併、`cycleKey`、percent 僅在 used＋limit 齊備時推導；內建 5 分鐘間隔（`start()`／`stop()`；API 未自動啟動背景排程）、refresh 最小間隔 4 分鐘、去重、retry、reset event、daily aggregate、7 天 prune、health。 |
+| Snapshot／API | `/api/usage/overview`、`providers`、`history`、`models`、`health`、`providers/:id/refresh`；owner-scoped、30 分鐘 stale、`resetInMs`。 |
+| Extension 1.0.0 | 「Usage」分頁：provider 狀態／額度／模型／重置倒數／七天歷史／手動 Refresh／來源與錯誤；`usage/refresh`、`usage/provider` allowlist。 |
+| 測試 | P11 專項 5 suites 全綠；Extension 76／76；P8＋P9 71／71；核心 275／275；`build-check OK`。 |
+| 真實用量 | **尚未取得任何一筆**：三個 Provider 目前皆 `unavailable`，Dashboard 如實顯示，未生成假數據。 |
+| 需要授權 | 使用者需在 App 官方用量畫面自行匯出 JSON 至 `data/usage-imports/`，再按 Refresh；步驟見 `docs/p11-usage-monitoring.md` §9。 |
+| NOT TESTED | 真人 VS Code 點擊、真實 App 匯出檔（不存在）、真實 Computer Use 畫面讀取。 |

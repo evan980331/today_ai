@@ -16,12 +16,14 @@
 → P9 Worker／ACP／事件流／權限：[`docs/p9-worker-platform.md`](docs/p9-worker-platform.md)  
 → P9 語音（Typeless／Fake STT）：[`docs/p9-voice.md`](docs/p9-voice.md)  
 → P9 Repo bootstrap／設定／Extension 驗證：[`docs/p9-repo-ecosystem.md`](docs/p9-repo-ecosystem.md)  
-→ P9 策略與來源表：[`docs/strategy/p9-ecosystem.md`](docs/strategy/p9-ecosystem.md)
+→ P9 策略與來源表：[`docs/strategy/p9-ecosystem.md`](docs/strategy/p9-ecosystem.md)  
+→ P10 Computer Use（UIA／Playwright／Sandbox／限制）：[`docs/p10-computer-use.md`](docs/p10-computer-use.md)  
+→ P11 用量監控（Claude Code／Antigravity／Freebuff）：[`docs/p11-usage-monitoring.md`](docs/p11-usage-monitoring.md)
 
 目前衝刺與模組現況（不要覆蓋成長期規劃副本）：
 
-- [`PLAN.md`](PLAN.md) — Local-First 重建與 M3 計畫（P8 見 §13、P9 見 §14）
-- [`STATUS_REPORT.md`](STATUS_REPORT.md) — 實作與測試紀錄（P8／P9 狀態與 NOT TESTED）
+- [`PLAN.md`](PLAN.md) — Local-First 重建與 M3 計畫（P8 §13、P9 §14、P10 §15、P11 §16）
+- [`STATUS_REPORT.md`](STATUS_REPORT.md) — 實作與測試紀錄（P8–P11 狀態與 NOT TESTED）
 
 P8 安全不變量：MCP 永遠 opt-in；install plan 未帶 exact hash 不得安裝；MCP tool 需 explicit grant（Worker `*` 不適用）；secret 不得進 repo／DB 明文／log／Extension state；外部 MCP server 不是 sandbox。
 

@@ -30,7 +30,7 @@ test.describe('P9.2 canonical event stream', () => {
 
     test('1. migration 014 creates p9 tables and a monotonic per-stream seq', () => {
         const version = ctx.db.prepare('SELECT MAX(version) v FROM schema_migrations').get();
-        assert.strictEqual(version.v, 14);
+        assert.strictEqual(version.v, 16);
         for (const table of ['event_streams', 'canonical_events', 'worker_driver_bindings', 'permission_requests', 'voice_credentials', 'repo_bootstraps', 'project_configs', 'extension_packages']) {
             assert.ok(ctx.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(table), `${table} must exist`);
         }

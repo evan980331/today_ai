@@ -440,3 +440,59 @@ npm test
 - 語音只覆蓋 Comet Web、Task 指令、VS Code 面板與 Core API；跨任意應用的插入仍屬 Typeless 桌面能力，未實作原生 helper。
 - Repo bootstrap 不 clone、不執行 npm install、不改既有檔案；rollback 不刪使用者修改過的檔案。
 - 正式 `data/todayai_local.db` 未由本階段套用 migration 014；未 commit／push。
+
+## 15. P10 — Computer Use Platform（2026-12-04）
+
+| 子階段 | 內容 | 狀態 |
+|---|---|---|
+| P10.1 Schema | `015_p10_computer_use.sql`（version 15，additive）：`computer_sessions`、`computer_actions`（`approval_fingerprint`／`consumed_at`／`seq`）、`computer_checkpoints`、`computer_artifacts`、`computer_kill_switches`；既有表未改。 | 完成（temp DB；正式 DB 未套用） |
+| P10.2 Action Schema／Planner | 嚴格 action 白名單（browser 13、desktop 8）、欄位上限、http/https 且不得含帳密、risk 分類與關鍵字升級、domain allow-list、`sha256(driver\|type\|target\|args\|scope)` fingerprint；plan 步數 40（硬上限 200）。 | 完成 |
+| P10.3 Driver Layer | `ComputerDriverRegistry`（名稱／kind／duplicate／health／每 session 獨立實例）；fake browser／desktop（可注入失敗、延遲、crash）；Playwright adapter 為 lazy optional（未安裝回 `playwright_not_installed`，不下載瀏覽器）；Windows adapter 需 `allowRealInput`＋`consentToken`，否則 fail-closed。 | 完成（Fake＋實機：Playwright 9／9、Windows 12／12） |
+| P10.4 權限與安全 | `ComputerPermissionGuard` → P9 `PermissionBroker`（toolName `computer_use`、Worker allow-list）；read 自動、write／high 建 pending；核准單次消費、fingerprint 綁定、TTL fail-closed；Kill Switch（全域＋per-owner）；上傳／下載路徑限制；prompt injection 視為資料。 | 完成 |
+| P10.5 Session／Recovery | created→running→paused／awaiting_approval→completed／failed／cancelled；pause／resume／cancel；driver timeout（預設 15s）＋retry ≤2；checkpoint 與 crash recovery（`resumable` 區分 state lost）；artifact 只存引用。 | 完成 |
+| P10.6 Artifact | 受控目錄（預設 `data/computer-artifacts`）、產生檔名、`wx` 不覆寫、realpath symlink 檢查、8 MiB 上限、類型白名單、DB 只存 relPath／sha256／bytes。 | 完成 |
+| P10.7 事件整合 | Canonical Event Stream 新增 `computer.session.*`／`computer.action.*`（14 種）；沿用 redaction／16 KiB／seq／replay／subscriber 上限；screenshot 不進 payload。 | 完成 |
+| P10.8 Comet 整合 | `computer_use` 加入 Worker `BUILTINS`；`WorkerOrchestrator` 註冊 `computer_use` runtime；`task.metadata.computerPlan` → session；未新增 dispatcher／Task 狀態權威。 | 完成 |
+| P10.9 API | `/api/computer/drivers`、`sessions`（建立／查詢／start／pause／resume／cancel／recover）、`actions/:id/approve\|deny`、`artifacts/:id`、`kill-switch`；owner-scoped。 | 完成 |
+| P10.10 Extension 0.8.0 | 「Computer」分頁：Kill Switch、driver health、session 清單、待核准、action 時間軸、artifact 預覽、安全警告；`computer/*` message allowlist；核准／Kill Switch 需 modal。 | 完成（fake host；真人 VS Code NOT TESTED） |
+| P10.11 文件 | `docs/p10-computer-use.md`、`docs/strategy/p10-computer-use.md`、本節、STATUS_REPORT、Roadmap、Decision Log D-62～D-67、README、Extension CHANGELOG。 | 完成 |
+
+### 測試
+
+- P10 專項：`node --test test/p10-*.test.js` → **67／67**（含新增 sandbox／UIA）。
+- 實機：Playwright live **9／9**、Windows live **12／12**（2026-12-05）。
+- P8／P9 回歸：**71／71**（migration 版本斷言由 14→15→16，非弱化）。
+- 核心回歸（P1.5／P2／P3／P4／P5.18）：**275／275**（備份／記憶體的 migrationVersion 斷言同步更新為 16）。
+- Extension：**76／76**；`npm run build` → `build-check OK`；VSIX `vscode-extension/dist/project-comet-stella-1.0.0.vsix`。
+
+### 限制
+
+- Playwright 驗收只用本機 fixture 網站，未對真實第三方網站操作；Windows 只在目前 session 的測試視窗操作。
+- 沒有 LLM planner：plan 必須由 Worker／Orchestrator 提供結構化步驟。
+- 無 OS 層 driver sandbox／隔離 VM：`sessionSandbox` 只提供併發、deadline、步數與 artifact 配額邊界（`osSandbox:false`）。
+- 真人 VS Code 安裝與核准 **NOT TESTED**。
+- 正式 `data/todayai_local.db` 未套用 migration 015／016；未 commit／push。
+
+## 16. P11 — Cloud App Usage Monitoring（2026-12-05）
+
+| 子階段 | 內容 | 狀態 |
+|---|---|---|
+| P11.1 Schema | `016_p11_usage_monitoring.sql`（version 16，additive）：`usage_providers`／`usage_snapshots`／`usage_daily_aggregates`／`usage_reset_events`／`usage_model_records`／`usage_collector_health`；既有表未改；既有 version 斷言由 15 更新為 16。 | 完成（temp DB；正式 DB 未套用） |
+| P11.2 Provider Registry | `claude_code`／`antigravity`／`freebuff` 各自獨立 enable／disable／health／catalog；`fake` 與 `computer_use_readonly` 僅供測試與唯讀畫面匯入；缺檔回 `unavailable`，shape 錯誤回 `error`。 | 完成（**無真實用量**） |
+| P11.3 Normalizer | 欄位白名單、單位／quotaType／status／confidence 驗證、`cycleKey`、`accountLabel` 敏感字樣過濾；percent 只在 used＋limit 齊備時推導。 | 完成 |
+| P11.4 Collector | 內建 5 分鐘間隔（`start()`／`stop()`，timer unref；API 不自動啟動背景排程）、手動 refresh 最小間隔 4 分鐘、去重、retry、reset event、daily aggregate、7 天 prune、collector health；全程唯讀、不呼叫 App。 | 完成 |
+| P11.5 Snapshot／API | `/api/usage/overview`、`providers`、`history`、`models`、`health`、`providers/:id/refresh`；owner-scoped；30 分鐘 stale 標記；不跨單位相加。 | 完成 |
+| P11.6 Extension 1.0.0 | 新增獨立「Usage」分頁：provider 狀態、額度、模型、重置倒數、七天歷史、手動 Refresh、來源與錯誤。 | 完成（fake host；真人 VS Code NOT TESTED） |
+| P11.7 文件 | `docs/p11-usage-monitoring.md`、本節、STATUS_REPORT、Roadmap、Decision Log D-68～D-71、README。 | 完成 |
+
+### 測試
+
+- P11 專項：`node --test test/p11-*.test.js` → **5 suites 全綠**。
+- Extension：**76／76**（含 Usage UI／messages 樣本）。
+- P8／P9 回歸：**71／71**（version 斷言 16）。
+
+### 限制
+
+- 三個 App 都沒有官方本機用量 API；Provider 只讀使用者手動匯出的 JSON，因此目前全部 `unavailable`。
+- 未取得任何真實用量；Fake provider 僅存在於 temp DB 測試。
+- 正式 `data/todayai_local.db` 未套用 migration 016；未 commit／push。

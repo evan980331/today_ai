@@ -46,6 +46,8 @@ const { createP9WorkersRouter } = require('./routes/p9Workers'); // P9 drivers/h
 const { createVoiceRouter } = require('./routes/voice'); // P9 voice gateway
 const { createReposRouter } = require('./routes/repos'); // P9 repo bootstrap + config
 const { createExtensionsRouter } = require('./routes/extensions'); // P9 compatibility + package verification
+const { createComputerRouter } = require('./routes/computer'); // P10 computer use sessions
+const { createUsageRouter } = require('./routes/usage'); // P11 cloud app usage monitoring
 
 validateEnv();
 
@@ -143,6 +145,8 @@ app.use('/api', createMcpRouter());
 app.use('/api', createVoiceRouter());
 app.use('/api', createReposRouter());
 app.use('/api', createExtensionsRouter());
+app.use('/api/computer', createComputerRouter());
+app.use('/api/usage', createUsageRouter());
 app.use('/api/orchestrator', createWorkerEventsRouter());
 app.use('/api/orchestrator', createP9WorkersRouter());
 app.use('/api', createGatewayAdminRouter());

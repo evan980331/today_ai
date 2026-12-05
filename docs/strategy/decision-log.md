@@ -727,3 +727,113 @@
 | 原因 | P9 需要拒絕不相容版本與驗證套件，但不建立市集與發佈者 PKI。 |
 | 影響 | 0.7.x current、0.6.x deprecated、<0.6 unsupported；Core API 1.0、schema 14；Ed25519 detached signature；未配置公鑰回 `unsigned`，不假稱已簽章。 |
 | 約束 | 不做市集、自動下載／安裝或憑證簽發；`unsigned` 不得被視為 trusted。 |
+
+## D-2026-12-04-62 — Computer Use 以可插拔 Driver 實作，Playwright 不列為必要依賴
+
+| 欄位 | 內容 |
+|------|------|
+| 日期 | 2026-12-04 |
+| 狀態 | 有效 |
+| 原因 | 引入 Playwright 會增加安裝體積、Chromium 下載與 CI 非 hermetic；P10 需要的是可替換的執行面，而不是特定廠商。 |
+| 影響 | `ComputerDriverRegistry` 介面（probe／execute／close／fork）；fake browser／desktop 為內建；Playwright 以 lazy `require` adapter 提供，未安裝時 health 回 `playwright_not_installed`，不自動下載。 |
+| 約束 | 真實瀏覽器能力一律標 NOT TESTED；不得為了測試而下載 Chromium。 |
+
+## D-2026-12-04-63 — Action 必須先過嚴格 schema，plan 由呼叫端提供
+
+| 欄位 | 內容 |
+|------|------|
+| 日期 | 2026-12-04 |
+| 狀態 | 有效 |
+| 原因 | 讓模型自由產生每一步電腦操作，等於把不確定性放進安全邊界；未知 action 也可能變成萬用執行器。 |
+| 影響 | 21 種 action 白名單、未知欄位拒絕、長度／座標上限、http(s) 且不得含帳密；`compilePlan` 只接受結構化 steps，步數 40（硬上限 200）。 |
+| 約束 | 不引入 LLM planner；缺 plan 時 `computer_use` runtime 回 `COMPUTER_PLAN_REQUIRED`。 |
+
+## D-2026-12-04-64 — 核准綁定 fingerprint 並單次消費
+
+| 欄位 | 內容 |
+|------|------|
+| 日期 | 2026-12-04 |
+| 狀態 | 有效 |
+| 原因 | 「允許 computer_use」這種工具級授權無法防止核准被擴大或重放到另一個操作。 |
+| 影響 | `approval_fingerprint = sha256(driver\|type\|target\|args\|scope)`；`computer_actions` 存 `approval_request_id`／`approval_fingerprint`／`consumed_at`；`consumeApproval` 以 SQL CAS 實作單次使用；mismatch／expired／replay 一律拒絕。 |
+| 約束 | 不改 P9 `PermissionBroker` 的 grant 權威；remember 不會建立永久 computer 授權。 |
+
+## D-2026-12-04-65 — Windows 桌面輸入預設關閉，需雙重 opt-in
+
+| 欄位 | 內容 |
+|------|------|
+| 日期 | 2026-12-04 |
+| 狀態 | 有效 |
+| 原因 | 驅動真實滑鼠／鍵盤是最高風險能力，不能因部署而默認開啟。 |
+| 影響 | `WindowsDesktopDriver` 需 `allowRealInput: true` 且 `consentToken` ≥8 字元；否則回 `COMPUTER_REAL_INPUT_DISABLED`，不啟動任何程序；非 Windows 回 `unsupported_platform`。 |
+| 約束 | 自動化測試永遠使用 fake desktop driver；未以真實輸入驗收。 |
+
+## D-2026-12-04-66 — Artifact 與事件分離，bytes 不進 payload／DB
+
+| 欄位 | 內容 |
+|------|------|
+| 日期 | 2026-12-04 |
+| 狀態 | 有效 |
+| 原因 | 截圖可能含敏感畫面；16 KiB 事件 payload 也不適合放二進位。 |
+| 影響 | `data/computer-artifacts` 受控目錄、產生檔名、`wx`、realpath symlink 檢查、8 MiB、類型白名單；DB 只存 relPath／sha256／bytes／contentType；事件只記 artifact 引用。 |
+| 約束 | `GET /api/computer/artifacts/:id` 預設不回內容；`content=1` 才回 base64；非圖片不進 webview。 |
+
+## D-2026-12-04-67 — Computer Use 是既有 Task 上的 runtime，不是第二套狀態機
+
+| 欄位 | 內容 |
+|------|------|
+| 日期 | 2026-12-04 |
+| 狀態 | 有效 |
+| 原因 | 新增第二套 Task 狀態或 dispatcher 會破壞 P2／P4 的單一權威與 checkpoint 語意。 |
+| 影響 | `computer_use` 註冊到 `RuntimeRegistry`，由 `WorkerOrchestrator.dispatch()` 派遣；`computer_sessions.task_id` 只外鍵既有 Task；session 進度與 checkpoint 自成一套但不改 Task 狀態。 |
+| 約束 | 不直接開 SQLite 寫 Task；不新增 `/api` auth 或 grant store；computer service 只透過 repository 存取自己的表。 |
+
+## D-2026-12-05-68 — 用量監控只接受可追溯的唯讀來源，缺資料即 `unavailable`
+
+| 欄位 | 內容 |
+|------|------|
+| 日期 | 2026-12-05 |
+| 狀態 | 有效 |
+| 原因 | Claude Code／Antigravity／Freebuff 都沒有官方文件化的本機用量 API；用非官方端點或瀏覽器登入資料抓數字會誤導且越界。 |
+| 影響 | 三個 Provider 只讀 `data/usage-imports/<provider>.json`（`manual_import`）；缺檔回 `unavailable`、結構錯誤回 `error`，不推估、不以 0 代替；Computer Use 唯讀路線只接受 `sourceType:computer_use` 的人工匯入。 |
+| 約束 | 不讀 Cookie／Token／登入資料；不呼叫非官方 API；不做購買／付款／訂閱／帳戶修改。 |
+
+## D-2026-12-05-69 — 額度以 provider×model×quotaType 分組，永不跨單位相加
+
+| 欄位 | 內容 |
+|------|------|
+| 日期 | 2026-12-05 |
+| 狀態 | 有效 |
+| 原因 | 5 小時、每日、每週窗口與不同模型（Freebuff GPT Luna／DeepSeek Slow）代表不同資源；相加會產生不存在的「總剩餘」。 |
+| 影響 | `cycleKey = quotaType|resetAt`；`usageValue`／`remainingValue` 各自保留單位；percent 僅在 used＋limit 齊備時推導；Dashboard 與 history 皆分組呈現。 |
+| 約束 | 圖表不得把不同單位或週期加總；reset 產生新週期，不覆蓋舊觀測。 |
+
+## D-2026-12-05-70 — Usage 與 Computer Use 分層，Provider 不取得工具權限
+
+| 欄位 | 內容 |
+|------|------|
+| 日期 | 2026-12-05 |
+| 狀態 | 有效 |
+| 原因 | 用量監控若與桌面自動化耦合，會讓「讀數字」變成可執行動作的入口。 |
+| 影響 | Provider 只回傳 raw observation；SQLite 僅經 `usageRepositories`／Unit of Work；Collector 無 orchestrator／tool 權限；Computer Use 只提供畫面擷取，不負責計算、歷史或 Dashboard。 |
+| 約束 | Refresh 無 App 副作用；不新增第二套 Orchestrator。 |
+
+## D-2026-12-05-71 — Session Sandbox 是可測試邊界，不宣稱 OS 隔離
+
+| 欄位 | 內容 |
+|------|------|
+| 日期 | 2026-12-05 |
+| 狀態 | 有效 |
+| 原因 | 沒有 cgroup／VM 就不能說有 OS sandbox；但併發、時間、步數、artifact 配額仍可實際限制風險。 |
+| 影響 | `sessionSandbox` 限制併發 3／owner、200 步、15 分鐘、32 MiB artifact／session，per-session 暫存與 artifact 子目錄，`sweepStale` 與結束清理；API 回 `osSandbox:false` 與 `note`。 |
+| 約束 | 不以 UI 或 flag 暗示已具備 OS 層隔離；CPU／Memory 無硬性強制。 |
+
+## D-2026-12-05-72 — Windows 真實輸入以 UIA 優先，DPI 與焦點都必須顯式處理
+
+| 欄位 | 內容 |
+|------|------|
+| 日期 | 2026-12-05 |
+| 狀態 | 有效 |
+| 原因 | 固定座標與 DPI 不一致會讓 click 落到別的視窗（實測 hit-test 曾落在 Chrome）；UIA 邊界與 `SetCursorPos` 必須使用同一像素空間。 |
+| 影響 | PowerShell helper 在載入後立即 `SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2)`；UIA 定位優先，legacy provider 以 className 定位，`WM_SETTEXT` 寫入、`BM_CLICK` 觸發；每個輸入 action 需 `windowTitle` 且驗證前景視窗。 |
+| 約束 | `allowRealInput`＋`consentToken` 雙重 opt-in；所有輸入經 Permission Broker 與 Kill Switch；只用目前 session 的視窗。 |

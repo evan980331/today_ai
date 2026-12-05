@@ -60,7 +60,7 @@ test.describe('P1.5 SQLite backup & restore', () => {
         assert.ok(fs.existsSync(backup.path));
         assert.strictEqual(backup.ok, true);
         assert.strictEqual(backup.integrity, 'ok');
-        assert.strictEqual(backup.migrationVersion, 14);
+        assert.strictEqual(backup.migrationVersion, 16);
         assert.strictEqual(backup.foreignKeyViolations, 0);
         assert.deepStrictEqual(backup.tables.sort(), CORE_TABLES.slice().sort());
         assert.ok(!backup.path.includes('node_modules'));
@@ -88,7 +88,7 @@ test.describe('P1.5 SQLite backup & restore', () => {
         assert.strictEqual(result.restored, true);
         assert.strictEqual(result.verification.integrity, 'ok');
         assert.strictEqual(result.verification.foreignKeyViolations, 0);
-        assert.strictEqual(result.verification.migrationVersion, 14);
+        assert.strictEqual(result.verification.migrationVersion, 16);
 
         const restored = new Database(targetPath);
         try {

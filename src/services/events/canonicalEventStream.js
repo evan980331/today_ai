@@ -27,6 +27,13 @@ const EVENT_TYPES = [
     'permission.requested', 'permission.resolved',
     'plan.updated', 'usage.updated',
     'agent.connected', 'agent.disconnected',
+    // P10 Computer Use. Screenshots are referenced by artifact id only; the
+    // bytes never enter a canonical event payload.
+    'computer.session.created', 'computer.session.started', 'computer.session.paused',
+    'computer.session.resumed', 'computer.session.completed', 'computer.session.failed',
+    'computer.session.cancelled',
+    'computer.action.requested', 'computer.action.approved', 'computer.action.denied',
+    'computer.action.started', 'computer.action.completed', 'computer.action.failed',
     'log'
 ];
 

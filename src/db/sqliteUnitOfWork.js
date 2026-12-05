@@ -37,6 +37,8 @@ const { knowledgeRepositoriesFor } = require('./knowledgeRepositories');
 const { p7RepositoriesFor } = require('./p7Repositories');
 const { p8RepositoriesFor } = require('./p8Repositories');
 const { p9RepositoriesFor } = require('./p9Repositories');
+const { p10RepositoriesFor } = require('./p10Repositories');
+const { usageRepositoriesFor } = require('./usageRepositories');
 
 const crypto = require('crypto');
 
@@ -72,6 +74,10 @@ function repositoriesFor(db) {
         ...p8RepositoriesFor(db),
         // P9 worker drivers, canonical events, brokered requests, voice, repo bootstraps.
         ...p9RepositoriesFor(db),
+        // P10 computer use sessions, actions, checkpoints, artifacts, kill switches.
+        ...p10RepositoriesFor(db),
+        // P11 cloud app usage observations, reset events, rollups, collector health.
+        ...usageRepositoriesFor(db),
         // P5.2 gateway sessions, audit log and artifact metadata.
         ...gatewayRuntimeRepositoriesFor(db)
     };

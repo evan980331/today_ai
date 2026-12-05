@@ -160,7 +160,7 @@ test.describe('P3 project memory', () => {
         assert.ok(backup.tables.includes('memory_entries'));
         assert.ok(backup.tables.includes('memory_conflicts'));
         assert.deepStrictEqual(backup.tables.sort(), CORE_TABLES.slice().sort());
-        assert.strictEqual(backup.migrationVersion, 14);
+        assert.strictEqual(backup.migrationVersion, 16);
 
         const restoredPath = path.join(ctx.dir, 'restored.db');
         const target = new SqliteBackupService({ dbPath: restoredPath, backupDir: path.join(ctx.dir, 'backups'), retention: 3 });

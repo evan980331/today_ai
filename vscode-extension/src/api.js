@@ -356,6 +356,58 @@ class CoreClient {
         return this.request(`/api/orchestrator/tasks/${encodeURIComponent(taskId)}/events?since=${encodeURIComponent(since)}`);
     }
 
+    // ---- P10 computer use ----
+    computerDrivers() { return this.request('/api/computer/drivers'); }
+    listComputerSessions(status = null) {
+        const q = status ? `?status=${encodeURIComponent(status)}` : '';
+        return this.request(`/api/computer/sessions${q}`);
+    }
+    createComputerSession(body) { return this.request('/api/computer/sessions', { method: 'POST', body }); }
+    getComputerSession(sessionId) {
+        return this.request(`/api/computer/sessions/${encodeURIComponent(sessionId)}`);
+    }
+    computerSessionActions(sessionId) {
+        return this.request(`/api/computer/sessions/${encodeURIComponent(sessionId)}/actions`);
+    }
+    computerSessionControl(sessionId, action) {
+        const allowed = ['start', 'pause', 'resume', 'cancel', 'recover'];
+        if (!allowed.includes(action)) throw new ApiError('Unsupported computer session action', { code: 'COMPUTER_ACTION_UNSUPPORTED' });
+        return this.request(`/api/computer/sessions/${encodeURIComponent(sessionId)}/${action}`, { method: 'POST', body: {} });
+    }
+    approveComputerAction(actionId) {
+        return this.request(`/api/computer/actions/${encodeURIComponent(actionId)}/approve`, { method: 'POST', body: {} });
+    }
+    denyComputerAction(actionId, reason = null) {
+        return this.request(`/api/computer/actions/${encodeURIComponent(actionId)}/deny`, { method: 'POST', body: reason ? { reason } : {} });
+    }
+    computerArtifact(artifactId, content = false) {
+        return this.request(`/api/computer/artifacts/${encodeURIComponent(artifactId)}${content ? '?content=1' : ''}`);
+    }
+    computerKillSwitch() { return this.request('/api/computer/kill-switch'); }
+    setComputerKillSwitch(engaged, reason = null) {
+        return this.request('/api/computer/kill-switch', { method: 'POST', body: { engaged, ...(reason ? { reason } : {}) } });
+    }
+
+    // ---- P11 cloud app usage (read-only) ----
+    usageOverview() { return this.request('/api/usage/overview'); }
+    usageProviders() { return this.request('/api/usage/providers'); }
+    usageHistory(days = 7, providerId = null) {
+        const params = new URLSearchParams({ days: String(days) });
+        if (providerId) params.set('provider', providerId);
+        return this.request(`/api/usage/history?${params.toString()}`);
+    }
+    usageModels() { return this.request('/api/usage/models'); }
+    usageHealth() { return this.request('/api/usage/health'); }
+    refreshUsageProvider(providerId) {
+        return this.request(`/api/usage/providers/${encodeURIComponent(providerId)}/refresh`, { method: 'POST', body: {} });
+    }
+    setUsageProvider(providerId, { enabled, config = null } = {}) {
+        return this.request(`/api/usage/providers/${encodeURIComponent(providerId)}`, {
+            method: 'PATCH',
+            body: { enabled: enabled !== false, ...(config ? { config } : {}) }
+        });
+    }
+
     // ---- P7 Neon sync / backup ----
     syncStatus() { return this.request('/api/sync/status'); }
     runSync(limit = 25) { return this.request('/api/sync/run', { method: 'POST', body: { limit } }); }

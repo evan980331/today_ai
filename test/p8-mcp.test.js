@@ -55,7 +55,7 @@ test.describe('P8.1 schema and migration', () => {
 
     test('1. migration 013 is additive and creates all P8 tables', () => {
         const version = ctx.db.prepare('SELECT MAX(version) v FROM schema_migrations').get();
-        assert.strictEqual(version.v, 14);
+        assert.strictEqual(version.v, 16);
         for (const table of [
             'mcp_servers', 'mcp_server_versions', 'mcp_credentials', 'mcp_tools',
             'mcp_permissions', 'mcp_tool_audit', 'mcp_health_checks', 'mcp_install_plans',
@@ -88,7 +88,7 @@ test.describe('P8.1 schema and migration', () => {
         `);
         const applied = runMigrations(ctx.db);
         assert.ok(applied.some((m) => m.version === 13));
-        assert.strictEqual(ctx.db.prepare('SELECT MAX(version) v FROM schema_migrations').get().v, 14);
+        assert.strictEqual(ctx.db.prepare('SELECT MAX(version) v FROM schema_migrations').get().v, 16);
         assert.strictEqual(repos.tasks.getByOwner(task.taskId, OWNER).title, 'kept');
         assert.ok(ctx.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='mcp_servers'").get());
     });

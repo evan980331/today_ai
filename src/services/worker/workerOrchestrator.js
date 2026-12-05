@@ -30,6 +30,7 @@ const { CanonicalEventStream } = require('../events/canonicalEventStream');
 const { WorkerDriverRegistry } = require('./driverRegistry');
 const { PermissionBroker } = require('../permissions/broker');
 const { createAnalysisRuntime } = require('../analysis/analysisRuntime');
+const { createComputerUseRuntime } = require('../computer/computerUseRuntime');
 
 const PROMPT_OVERHEAD_TOKENS = 512;
 
@@ -90,6 +91,7 @@ class WorkerOrchestrator {
                 createFakeRuntime(),
                 new OpenCodeCliRuntime(),
                 createAnalysisRuntime(),
+                createComputerUseRuntime({ db }),
                 this.driverRegistry.createAcpRuntimeForDb()
             ]),
             workerId: 'orchestrator_worker',

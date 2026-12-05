@@ -80,6 +80,18 @@ class CometController {
         this.p9Events = [];
         this.p9EventTaskId = null;
         this.p9Pending = false;
+        // P10 computer use: drivers, sessions, selected session and kill switch.
+        this.computerDrivers = null;
+        this.computerSessions = [];
+        this.computerSelectedId = null;
+        this.computerDetail = null;
+        this.computerKillSwitch = null;
+        this.computerPending = false;
+        // P11 cloud app usage: read-only overview, history and collector health.
+        this.usageOverview = null;
+        this.usageHistory = null;
+        this.usageHealth = null;
+        this.usagePending = false;
         this.view = null;
         this.timer = null;
         this._startTimer();
@@ -209,6 +221,20 @@ class CometController {
                 eventTaskId: this.p9EventTaskId,
                 pending: this.p9Pending
             },
+            computer: {
+                drivers: this.computerDrivers,
+                sessions: this.computerSessions,
+                selectedSessionId: this.computerSelectedId,
+                detail: this.computerDetail,
+                killSwitch: this.computerKillSwitch,
+                pending: this.computerPending
+            },
+            usage: {
+                overview: this.usageOverview,
+                history: this.usageHistory,
+                health: this.usageHealth,
+                pending: this.usagePending
+            },
             mcp: {
                 status: this.mcpStatus,
                 servers: this.mcpServers,
@@ -311,6 +337,14 @@ class CometController {
         this.p9Permissions = [];
         this.p9Events = [];
         this.p9EventTaskId = null;
+        this.computerDrivers = null;
+        this.computerSessions = [];
+        this.computerSelectedId = null;
+        this.computerDetail = null;
+        this.computerKillSwitch = null;
+        this.usageOverview = null;
+        this.usageHistory = null;
+        this.usageHealth = null;
     }
 
     async handleUnauthorized() {
@@ -522,6 +556,8 @@ class CometController {
         if (this.selectedTaskId) await this._loadSnapshot(this.selectedTaskId);
         await this._loadWorkspaceRepo();
         await this.refreshP9({ silent: true });
+        await this.refreshComputer({ silent: true });
+        await this.refreshUsage({ silent: true });
         this.pushState();
     }
 
@@ -584,6 +620,157 @@ class CometController {
             await this.refreshP9({ silent: false });
             this.setNotice('Typeless 金鑰已儲存（僅顯示 fingerprint）', 'success');
         } catch (error) { this.setNotice(`金鑰儲存失敗：${error.message}`, 'error'); }
+    }
+
+    async refreshComputer({ silent = true } = {}) {
+        if (!this.connected) return;
+        if (typeof this.client.computerDrivers !== 'function') return;
+        const [drivers, sessions, killSwitch] = await Promise.all([
+            this._safe(this.client.computerDrivers(), null),
+            this._safe(this.client.listComputerSessions(), { sessions: [] }),
+            this._safe(this.client.computerKillSwitch(), null)
+        ]);
+        this.computerDrivers = drivers;
+        this.computerSessions = Array.isArray(sessions.sessions) ? sessions.sessions : [];
+        this.computerKillSwitch = killSwitch;
+        if (this.computerSelectedId
+            && !this.computerSessions.some((s) => s.sessionId === this.computerSelectedId)) {
+            this.computerSelectedId = null;
+            this.computerDetail = null;
+        }
+        if (!this.computerSelectedId && this.computerSessions.length) {
+            this.computerSelectedId = this.computerSessions[0].sessionId;
+        }
+        if (this.computerSelectedId) {
+            this.computerDetail = await this._safe(this.client.getComputerSession(this.computerSelectedId), null);
+        }
+        if (!silent) this.pushState();
+    }
+
+    async selectComputerSession(sessionId) {
+        this.computerSelectedId = sessionId || null;
+        this.computerDetail = null;
+        if (this.computerSelectedId) {
+            this.computerDetail = await this._safe(this.client.getComputerSession(this.computerSelectedId), null);
+        }
+        this.pushState();
+    }
+
+    async controlComputerSession(sessionId, action) {
+        this.computerPending = true;
+        this.pushState();
+        try {
+            await this.client.computerSessionControl(sessionId, action);
+            await this.refreshComputer({ silent: true });
+            const labels = { start: '已啟動', pause: '已暫停', resume: '已繼續', cancel: '已取消', recover: '已嘗試恢復' };
+            this.setNotice(`${labels[action] || '已更新'} ${sessionId}`, 'success');
+        } catch (error) {
+            this.setNotice(`操作失敗：${error.message}`, 'error');
+        } finally {
+            this.computerPending = false;
+            this.pushState();
+        }
+    }
+
+    async decideComputerAction({ actionId, decision } = {}) {
+        if (decision === 'approve') {
+            const pick = await this.host.window.showWarningMessage(
+                '這會允許一次精確的 Computer Use 操作（核准內容已綁定，不能擴大或重複使用）。',
+                { modal: true }, '核准一次', '取消'
+            );
+            if (pick !== '核准一次') return;
+        }
+        this.computerPending = true;
+        this.pushState();
+        try {
+            if (decision === 'approve') await this.client.approveComputerAction(actionId);
+            else await this.client.denyComputerAction(actionId);
+            await this.refreshComputer({ silent: true });
+            this.setNotice(decision === 'approve' ? '已核准一次操作' : '已拒絕操作', 'success');
+        } catch (error) {
+            this.setNotice(`核准處理失敗：${error.message}`, 'error');
+        } finally {
+            this.computerPending = false;
+            this.pushState();
+        }
+    }
+
+    async openComputerArtifact(artifactId) {
+        try {
+            const out = await this.client.computerArtifact(artifactId, true);
+            const artifact = out && out.artifact;
+            if (!artifact) throw new Error('找不到 Artifact');
+            if (!/^image\//.test(artifact.contentType || '')) {
+                this.setNotice('此 Artifact 不是圖片，僅顯示中繼資料（不下載原始內容）', 'warning');
+                return;
+            }
+            this._postToView({
+                type: 'computer/artifact',
+                artifact,
+                dataUrl: `data:${artifact.contentType};base64,${out.contentBase64}`
+            });
+        } catch (error) {
+            this.setNotice(`無法讀取 Artifact：${error.message}`, 'error');
+        }
+    }
+
+    async refreshUsage({ silent = true } = {}) {
+        if (!this.connected) return;
+        if (typeof this.client.usageOverview !== 'function') return;
+        const [overview, history, health] = await Promise.all([
+            this._safe(this.client.usageOverview(), null),
+            this._safe(this.client.usageHistory(7), null),
+            this._safe(this.client.usageHealth(), null)
+        ]);
+        this.usageOverview = overview;
+        this.usageHistory = history;
+        this.usageHealth = health;
+        if (!silent) this.pushState();
+    }
+
+    async refreshUsageProvider(providerId = null) {
+        if (typeof this.client.refreshUsageProvider !== 'function') return;
+        this.usagePending = true;
+        this.pushState();
+        try {
+            if (providerId) await this.client.refreshUsageProvider(providerId);
+            await this.refreshUsage({ silent: true });
+            this.setNotice(providerId ? `已重新採集 ${providerId}` : '已重新採集用量', 'success');
+        } catch (error) {
+            this.setNotice(`用量採集失敗：${error.message}`, 'error');
+        } finally {
+            this.usagePending = false;
+            this.pushState();
+        }
+    }
+
+    async setUsageProviderEnabled(providerId, enabled) {
+        if (typeof this.client.setUsageProvider !== 'function') return;
+        try {
+            await this.client.setUsageProvider(providerId, { enabled });
+            await this.refreshUsage({ silent: true });
+            this.setNotice(enabled ? `已啟用 ${providerId}` : `已停用 ${providerId}`, 'success');
+        } catch (error) {
+            this.setNotice(`設定失敗：${error.message}`, 'error');
+        }
+        this.pushState();
+    }
+
+    async setComputerKillSwitch(engaged, reason = null) {
+        try {
+            if (engaged) {
+                const pick = await this.host.window.showWarningMessage(
+                    '啟動 Kill Switch 會立即停止所有 Computer Use 工作階段。',
+                    { modal: true }, '啟動', '取消'
+                );
+                if (pick !== '啟動') return;
+            }
+            await this.client.setComputerKillSwitch(engaged, reason);
+            await this.refreshComputer({ silent: true });
+            this.setNotice(engaged ? 'Kill Switch 已啟動' : 'Kill Switch 已解除', 'success');
+        } catch (error) {
+            this.setNotice(`Kill Switch 操作失敗：${error.message}`, 'error');
+        }
     }
 
     async decidePermission({ requestId, decision, remember = false } = {}) {
@@ -1639,6 +1826,30 @@ class CometController {
                 return;
             case 'worker/refresh':
                 await this.refreshP9({ silent: false });
+                return;
+            case 'computer/refresh':
+                await this.refreshComputer({ silent: false });
+                return;
+            case 'computer/select':
+                await this.selectComputerSession(message.sessionId);
+                return;
+            case 'computer/control':
+                await this.controlComputerSession(message.sessionId, message.action);
+                return;
+            case 'computer/decide':
+                await this.decideComputerAction(message);
+                return;
+            case 'computer/killswitch':
+                await this.setComputerKillSwitch(message.engaged, message.reason);
+                return;
+            case 'computer/artifact':
+                await this.openComputerArtifact(message.artifactId);
+                return;
+            case 'usage/refresh':
+                await this.refreshUsageProvider(message.providerId || null);
+                return;
+            case 'usage/provider':
+                await this.setUsageProviderEnabled(message.providerId, message.enabled);
                 return;
             case 'settings/update':
                 await this.updateSettings(message.patch);

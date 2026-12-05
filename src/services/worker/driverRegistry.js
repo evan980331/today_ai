@@ -28,6 +28,10 @@ const BUILTINS = [
     {
         kind: 'acp', driver: 'stdio', label: 'ACP stdio agent',
         description: 'External Agent Client Protocol process over newline-delimited JSON-RPC.', external: true
+    },
+    {
+        kind: 'native', driver: 'computer_use', label: 'Computer Use runtime',
+        description: 'Browser/desktop driver sessions with brokered approvals (P10).', external: false
     }
 ];
 

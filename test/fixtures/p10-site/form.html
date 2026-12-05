@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Form</title>
+</head>
+<body>
+  <h1>Form page</h1>
+  <label>Name <input id="name" type="text" aria-label="Name"></label>
+  <label>Choice
+    <select id="choice">
+      <option value="a">A</option>
+      <option value="b">B</option>
+    </select>
+  </label>
+  <label>File <input id="file" type="file"></label>
+  <div id="file-name">no file</div>
+  <button id="submit" type="button">Submit</button>
+  <script>
+    var input = document.getElementById('name');
+    var choice = document.getElementById('choice');
+    document.getElementById('file').addEventListener('change', function (event) {
+      var name = event.target.files && event.target.files[0] ? event.target.files[0].name : 'none';
+      document.getElementById('file-name').textContent = 'file:' + name;
+    });
+    document.getElementById('submit').addEventListener('click', function () {
+      location.href = 'result.html?name=' + encodeURIComponent(input.value) + '&choice=' + encodeURIComponent(choice.value);
+    });
+  </script>
+</body>
+</html>

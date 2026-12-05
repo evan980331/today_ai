@@ -12,7 +12,7 @@
 | **2** | [data-architecture.md](./data-architecture.md) | **資料架構規格**：SQLite WAL 本地優先模型、Neon 遠端備份拓撲、完整 ER Diagram、主要資料表 Schema、並行衝突與 CAS 鎖設計。 |
 | **3** | [worker-execution-architecture.md](./worker-execution-architecture.md) | **執行與排程規格**：Task 與 Session 嚴格分離、狀態機轉移、端到端實戰案例（admission-ai 爬蟲修復）、9 大極端異常防護、跨 Worker Handoff 規範。 |
 | **4** | [memory-context-architecture.md](./memory-context-architecture.md) | **記憶與 Context 規格**：Project-Centric 四層記憶、來源追蹤（Provenance）、三態驗證、Token 預算管理器、六階降級協議、Context Snapshot 快照。 |
-| **5** | [roadmap.md](./roadmap.md) | **正式 Roadmap (P0～P11)**：P0–P8 已實作（P8 真實外部 OAuth／MCP 尚未驗收）；P9 Repo／Extension 生態、P10 Computer Use、P11 Autonomous Agent；含各階段目標、前置條件與 DoD。 |
+| **5** | [roadmap.md](./roadmap.md) | **正式 Roadmap (P0～P12)**：P0–P8 已實作（P8 真實外部 OAuth／MCP 尚未驗收）；P9 Repo／Extension 生態、P10 Computer Use（本機實機驗收）、P11 Cloud App Usage Monitoring（尚無真實用量）、P12 Autonomous Agent；含各階段目標、前置條件與 DoD。 |
 | **6** | [decision-log.md](./decision-log.md) | **架構決策紀錄 (ADR)**：包含 2026-10-31 早期決策與 2026-11-01 Architecture v2 正式決策之原因、影響與約束。 |
 | **7** | [p6-knowledge-base.md](./p6-knowledge-base.md) | **P6 Knowledge Base**：知識／記憶／執行狀態分層、七張表的資料模型、解析與 chunking、全文／Hybrid 檢索、Task Context 注入、安全邊界、已完成／未完成與限制。 |
 | **8** | [p7-sync-backup.md](./p7-sync-backup.md) | **P7 Neon Sync／Backup**：SQLite 唯一權威、outbox 狀態與重試、Neon entity 鏡像、衝突政策、備份版本與還原驗證、API／Extension、限制。 |

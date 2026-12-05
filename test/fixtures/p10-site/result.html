@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Result</title>
+</head>
+<body>
+  <h1>Result page</h1>
+  <p id="summary"></p>
+  <script>
+    var p = new URLSearchParams(location.search);
+    document.getElementById('summary').textContent =
+      'name=' + (p.get('name') || '') + ';choice=' + (p.get('choice') || '');
+  </script>
+</body>
+</html>

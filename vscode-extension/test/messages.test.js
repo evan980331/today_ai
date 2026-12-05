@@ -72,7 +72,15 @@ test.describe('webview messages', () => {
             'permission/decide': { type: 'permission/decide', requestId: 'perm_0123456789abcdef01234567', decision: 'approve', remember: false },
             'worker/probe': { type: 'worker/probe', workerId: 'worker_0123456789abcdef01234567' },
             'worker/refresh': { type: 'worker/refresh' },
-            'mcp/permission-revoke': { type: 'mcp/permission-revoke', permissionId: MCP_PERM }
+            'mcp/permission-revoke': { type: 'mcp/permission-revoke', permissionId: MCP_PERM },
+            'computer/refresh': { type: 'computer/refresh' },
+            'computer/select': { type: 'computer/select', sessionId: `csess_${'a'.repeat(24)}` },
+            'computer/control': { type: 'computer/control', sessionId: `csess_${'a'.repeat(24)}`, action: 'pause' },
+            'computer/decide': { type: 'computer/decide', actionId: `cact_${'b'.repeat(24)}`, decision: 'approve' },
+            'computer/killswitch': { type: 'computer/killswitch', engaged: true, reason: 'operator' },
+            'computer/artifact': { type: 'computer/artifact', artifactId: `cart_${'c'.repeat(24)}` },
+            'usage/refresh': { type: 'usage/refresh' },
+            'usage/provider': { type: 'usage/provider', providerId: 'freebuff', enabled: true }
         };
         for (const type of ALLOWED) {
             assert.ok(samples[type], `missing sample for ${type}`);

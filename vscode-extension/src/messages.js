@@ -16,6 +16,9 @@ const MCP_PLAN_ID_RE = /^mcpp_[0-9a-f]{24}$/;
 const MCP_CREDENTIAL_ID_RE = /^mcpc_[0-9a-f]{24}$/;
 const MCP_PERMISSION_ID_RE = /^mcpm_[0-9a-f]{24}$/;
 const PERMISSION_REQUEST_ID_RE = /^perm_[0-9a-f]{24}$/;
+const COMPUTER_SESSION_ID_RE = /^csess_[0-9a-f]{24}$/;
+const COMPUTER_ACTION_ID_RE = /^cact_[0-9a-f]{24}$/;
+const COMPUTER_CONTROL_ACTIONS = new Set(['start', 'pause', 'resume', 'cancel', 'recover']);
 const VOICE_PROVIDERS = new Set(['fake', 'typeless']);
 const VOICE_MODELS = new Set(['fake-model', 'typeless-1.0-lite', 'typeless-1.0-pro', 'typeless-1.0-max']);
 
@@ -36,7 +39,10 @@ const ALLOWED = new Set([
     'mcp/credential', 'mcp/oauth', 'mcp/permission', 'mcp/assistant', 'mcp/update', 'mcp/updateInstall',
     'mcp/credential-remove', 'mcp/permission-revoke',
     'voice/refresh', 'voice/transcribe', 'voice/config', 'voice/credential',
-    'permission/decide', 'worker/probe', 'worker/refresh'
+    'permission/decide', 'worker/probe', 'worker/refresh',
+    'computer/refresh', 'computer/select', 'computer/control', 'computer/decide',
+    'computer/killswitch', 'computer/artifact',
+    'usage/refresh', 'usage/provider'
 ]);
 
 const MCP_ACTIONS = new Set(['start', 'stop', 'restart', 'health', 'disable', 'enable', 'uninstall', 'rollback']);
@@ -183,6 +189,45 @@ function validateMessage(raw) {
         }
         case 'worker/refresh':
             return { type };
+        case 'computer/refresh':
+            return { type };
+        case 'computer/select': {
+            if (raw.sessionId === null || raw.sessionId === undefined || raw.sessionId === '') return { type, sessionId: null };
+            const sessionId = String(raw.sessionId);
+            return COMPUTER_SESSION_ID_RE.test(sessionId) ? { type, sessionId } : null;
+        }
+        case 'computer/control': {
+            const sessionId = String(raw.sessionId || '');
+            const action = String(raw.action || '');
+            if (!COMPUTER_SESSION_ID_RE.test(sessionId) || !COMPUTER_CONTROL_ACTIONS.has(action)) return null;
+            return { type, sessionId, action };
+        }
+        case 'computer/decide': {
+            const actionId = String(raw.actionId || '');
+            const decision = raw.decision === 'approve' ? 'approve' : raw.decision === 'deny' ? 'deny' : null;
+            if (!COMPUTER_ACTION_ID_RE.test(actionId) || !decision) return null;
+            return { type, actionId, decision };
+        }
+        case 'computer/killswitch': {
+            if (typeof raw.engaged !== 'boolean') return null;
+            const reason = raw.reason === undefined || raw.reason === null ? null : safeText(raw.reason, 200);
+            return { type, engaged: raw.engaged, reason };
+        }
+        case 'computer/artifact': {
+            const artifactId = String(raw.artifactId || '');
+            return /^cart_[0-9a-f]{24}$/.test(artifactId) ? { type, artifactId } : null;
+        }
+        case 'usage/refresh': {
+            if (raw.providerId === undefined || raw.providerId === null) return { type, providerId: null };
+            const providerId = String(raw.providerId);
+            return /^[a-z][a-z0-9_]{1,63}$/.test(providerId) ? { type, providerId } : null;
+        }
+        case 'usage/provider': {
+            const providerId = String(raw.providerId || '');
+            if (!/^[a-z][a-z0-9_]{1,63}$/.test(providerId)) return null;
+            if (typeof raw.enabled !== 'boolean') return null;
+            return { type, providerId, enabled: raw.enabled };
+        }
         case 'knowledge/refresh':
             return { type };
         case 'knowledge/search': {

@@ -2,7 +2,7 @@
   "name": "project-comet-stella",
   "displayName": "Project Comet - Stella",
   "description": "Stella Chat, tasks, workers, knowledge base, reviews and repository binding for Project Comet, inside VS Code.",
-  "version": "0.7.1",
+  "version": "1.0.0",
   "publisher": "project-comet",
   "license": "UNLICENSED",
   "engines": {

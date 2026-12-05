@@ -8,6 +8,8 @@ import { renderMore } from './views/more.js';
 import { renderKnowledge } from './views/knowledge.js';
 import { renderIntegrations } from './views/integrations.js';
 import { renderWorkers } from './views/workers.js';
+import { renderComputer } from './views/computer.js';
+import { renderUsage } from './views/usage.js';
 
 const vscode = acquireVsCodeApi();
 const app = document.getElementById('app');
@@ -98,6 +100,12 @@ function tabsView() {
     const knowledgeCount = (state.knowledge && state.knowledge.sources ? state.knowledge.sources.length : 0);
     const integrationCount = (state.mcp && Array.isArray(state.mcp.servers) ? state.mcp.servers.length : 0);
     const pendingApprovals = (state.workersP9 && Array.isArray(state.workersP9.permissions) ? state.workersP9.permissions.length : 0);
+    const computerActions = (state.computer && state.computer.detail && Array.isArray(state.computer.detail.actions))
+        ? state.computer.detail.actions.filter((a) => a.status === 'awaiting_approval').length
+        : 0;
+    const usageWarnings = (state.usage && state.usage.overview && Array.isArray(state.usage.overview.providers))
+        ? state.usage.overview.providers.filter((p) => Array.isArray(p.warnings) && p.warnings.length).length
+        : 0;
     const tabs = [
         ['chat', 'Chat', 0],
         ['tasks', 'Tasks', tasksCount],
@@ -105,6 +113,8 @@ function tabsView() {
         ['knowledge', '知識', knowledgeCount],
         ['integrations', '整合', integrationCount],
         ['workers', 'Workers', pendingApprovals],
+        ['computer', 'Computer', computerActions],
+        ['usage', 'Usage', usageWarnings],
         ['more', 'More', 0]
     ];
     return h('div', { className: 'tabs' }, tabs.map(([id, label, count]) => h('button', {
@@ -145,10 +155,31 @@ function render() {
         renderIntegrations(content, state, { send });
     } else if (tab === 'workers') {
         renderWorkers(content, state, { send });
+    } else if (tab === 'computer') {
+        renderComputer(content, state, { send });
+    } else if (tab === 'usage') {
+        renderUsage(content, state, { send });
     } else {
         renderMore(content, state, { send });
     }
     app.append(content);
+}
+
+function showArtifactPreview(message) {
+    if (!message || typeof message.dataUrl !== 'string' || !message.dataUrl.startsWith('data:image/')) return;
+    const existing = document.getElementById('comet-artifact-preview');
+    if (existing) existing.remove();
+    const overlay = h('div', {
+        id: 'comet-artifact-preview',
+        className: 'artifact-overlay',
+        onclick: (event) => { if (event.target === overlay) overlay.remove(); }
+    }, [
+        h('img', {
+            src: message.dataUrl,
+            alt: (message.artifact && message.artifact.kind) || 'artifact'
+        })
+    ]);
+    document.body.append(overlay);
 }
 
 window.addEventListener('message', (event) => {
@@ -170,6 +201,10 @@ window.addEventListener('message', (event) => {
     if (message.type === 'voice/error') {
         tab = 'chat';
         render();
+        return;
+    }
+    if (message.type === 'computer/artifact') {
+        showArtifactPreview(message);
         return;
     }
     if (message.type !== 'state' || !message.state) return;
